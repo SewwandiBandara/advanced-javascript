@@ -18,6 +18,7 @@
     "phase3:scroll": "open phase-03-css-animations/examples/05-scroll-animations/scroll-reveal.html",
     "phase3:project": "open phase-03-css-animations/projects/animated-landing-page/public/index.html",
     "phase4:basic-scene": "open phase-04-threejs-3d-graphics/examples/01-basic-scene/index.html",
+    "phase5:raw-webgl": "open phase-05-webgl-shaders/examples/01-raw-webgl/index.html",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{js,json,md}\""
   },
