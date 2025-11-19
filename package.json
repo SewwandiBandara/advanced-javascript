@@ -1,0 +1,35 @@
+{
+  "name": "advanced-web-development-course",
+  "version": "1.0.0",
+  "description": "Comprehensive advanced web development course with hands-on projects",
+  "type": "module",
+  "scripts": {
+    "test": "vitest",
+    "test:watch": "vitest --watch",
+    "test:coverage": "vitest --coverage",
+    "example:closures": "node phase-01-advanced-javascript/examples/01-closures-and-scope/01-basic-closure.js",
+    "example:factories": "node phase-01-advanced-javascript/examples/01-closures-and-scope/02-function-factories.js",
+    "example:pitfalls": "node phase-01-advanced-javascript/examples/01-closures-and-scope/03-closure-pitfalls.js",
+    "example:todo": "node phase-01-advanced-javascript/projects/reactive-state-library/examples/todo-app.js",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{js,json,md}\""
+  },
+  "keywords": [
+    "javascript",
+    "web-development",
+    "tutorial",
+    "advanced",
+    "course"
+  ],
+  "author": "Advanced Web Dev Course",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "vitest": "^1.0.0",
+    "eslint": "^8.50.0",
+    "prettier": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
