@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Canvas Drawing App</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #f0f0f0;
+    }
+
+    .toolbar {
+      background: #333;
+      color: white;
+      padding: 10px;
+      display: flex;
+      gap: 15px;
+      align-items: center;
+    }
+
+    .toolbar button {
+      padding: 8px 16px;
+      background: #555;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .toolbar button:hover {
+      background: #777;
+    }
+
+    .toolbar button.active {
+      background: #4CAF50;
+    }
+
+    .toolbar input[type="color"] {
+      width: 50px;
+      height: 35px;
+      border: none;
+      cursor: pointer;
+    }
+
+    .toolbar input[type="range"] {
+      width: 150px;
+    }
+
+    .canvas-container {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    canvas {
+      background: white;
+      border: 2px solid #333;
+      border-radius: 4px;
+      cursor: crosshair;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .info {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .info div {
+      margin: 5px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button id="penBtn" class="active">Pen</button>
+    <button id="eraserBtn">Eraser</button>
+    <button id="rectBtn">Rectangle</button>
+    <button id="circleBtn">Circle</button>
+    <button id="clearBtn">Clear</button>
+
+    <label>Color: <input type="color" id="colorPicker" value="#000000"></label>
+
+    <label>
+      Size: <input type="range" id="sizePicker" min="1" max="50" value="5">
+      <span id="sizeValue">5</span>px
+    </label>
+
+    <button id="undoBtn">Undo</button>
+    <button id="saveBtn">Save PNG</button>
+  </div>
+
+  <div class="canvas-container">
+    <canvas id="canvas" width="800" height="600"></canvas>
+  </div>
+
+  <div class="info">
+    <div>Tool: <span id="currentTool">Pen</span></div>
+    <div>Color: <span id="currentColor">#000000</span></div>
+    <div>Size: <span id="currentSize">5</span>px</div>
+    <div>FPS: <span id="fps">60</span></div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // State
+    let currentTool = 'pen';
+    let currentColor = '#000000';
+    let currentSize = 5;
+    let isDrawing = false;
+    let lastX = 0;
+    let lastY = 0;
+    let startX = 0;
+    let startY = 0;
+    let history = [];
+    let historyStep = -1;
+
+    // FPS counter
+    let frameCount = 0;
+    let lastTime = performance.now();
+
+    function updateFPS() {
+      frameCount++;
+      const now = performance.now();
+      if (now >= lastTime + 1000) {
+        const fps = Math.round((frameCount * 1000) / (now - lastTime));
+        document.getElementById('fps').textContent = fps;
+        frameCount = 0;
+        lastTime = now;
+      }
+      requestAnimationFrame(updateFPS);
+    }
+    updateFPS();
+
+    // Event Listeners
+    document.getElementById('penBtn').addEventListener('click', () => setTool('pen'));
+    document.getElementById('eraserBtn').addEventListener('click', () => setTool('eraser'));
+    document.getElementById('rectBtn').addEventListener('click', () => setTool('rect'));
+    document.getElementById('circleBtn').addEventListener('click', () => setTool('circle'));
+    document.getElementById('clearBtn').addEventListener('click', clearCanvas);
+    document.getElementById('undoBtn').addEventListener('click', undo);
+    document.getElementById('saveBtn').addEventListener('click', saveImage);
+
+    document.getElementById('colorPicker').addEventListener('input', (e) => {
+      currentColor = e.target.value;
+      document.getElementById('currentColor').textContent = currentColor;
+    });
+
+    document.getElementById('sizePicker').addEventListener('input', (e) => {
+      currentSize = parseInt(e.target.value);
+      document.getElementById('sizeValue').textContent = currentSize;
+      document.getElementById('currentSize').textContent = currentSize;
+    });
+
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stopDrawing);
+    canvas.addEventListener('mouseout', stopDrawing);
+
+    // Touch support
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const mouseEvent = new MouseEvent('mousedown', {
+        clientX: touch.clientX,
+        clientY: touch.clientY
+      });
+      canvas.dispatchEvent(mouseEvent);
+    });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const mouseEvent = new MouseEvent('mousemove', {
+        clientX: touch.clientX,
+        clientY: touch.clientY
+      });
+      canvas.dispatchEvent(mouseEvent);
+    });
+
+    canvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      const mouseEvent = new MouseEvent('mouseup', {});
+      canvas.dispatchEvent(mouseEvent);
+    });
+
+    function setTool(tool) {
+      currentTool = tool;
+      document.querySelectorAll('.toolbar button').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      document.getElementById(tool + 'Btn').classList.add('active');
+      document.getElementById('currentTool').textContent = tool.charAt(0).toUpperCase() + tool.slice(1);
+    }
+
+    function getMousePos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    function startDrawing(e) {
+      isDrawing = true;
+      const pos = getMousePos(e);
+      lastX = startX = pos.x;
+      lastY = startY = pos.y;
+
+      if (currentTool === 'pen' || currentTool === 'eraser') {
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+      }
+    }
+
+    function draw(e) {
+      if (!isDrawing) return;
+
+      const pos = getMousePos(e);
+
+      ctx.strokeStyle = currentTool === 'eraser' ? '#FFFFFF' : currentColor;
+      ctx.lineWidth = currentSize;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (currentTool === 'pen' || currentTool === 'eraser') {
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        lastX = pos.x;
+        lastY = pos.y;
+      } else if (currentTool === 'rect' || currentTool === 'circle') {
+        // Preview shape
+        restoreCanvas();
+        ctx.beginPath();
+
+        if (currentTool === 'rect') {
+          const width = pos.x - startX;
+          const height = pos.y - startY;
+          ctx.strokeRect(startX, startY, width, height);
+        } else if (currentTool === 'circle') {
+          const radius = Math.sqrt(
+            Math.pow(pos.x - startX, 2) + Math.pow(pos.y - startY, 2)
+          );
+          ctx.arc(startX, startY, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function stopDrawing() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      saveState();
+    }
+
+    function saveState() {
+      historyStep++;
+      if (historyStep < history.length) {
+        history.length = historyStep;
+      }
+      history.push(canvas.toDataURL());
+    }
+
+    function restoreCanvas() {
+      const img = new Image();
+      img.src = history[historyStep];
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+      };
+    }
+
+    function undo() {
+      if (historyStep > 0) {
+        historyStep--;
+        restoreCanvas();
+      }
+    }
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      saveState();
+    }
+
+    function saveImage() {
+      const link = document.createElement('a');
+      link.download = 'drawing.png';
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+
+    // Save initial state
+    saveState();
+  </script>
+</body>
+</html>
