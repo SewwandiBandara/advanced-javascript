@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modern Responsive Grid & Container Queries</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+      background: #f5f5f5;
+      padding: 2rem;
+    }
+
+    h1, h2 {
+      margin-bottom: 1.5rem;
+    }
+
+    section {
+      margin-bottom: 4rem;
+    }
+
+    /* ===== Auto-Fit Grid ===== */
+    .auto-fit-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .grid-item {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .grid-item h3 {
+      color: #2563eb;
+      margin-bottom: 0.5rem;
+    }
+
+    /* ===== Auto-Fill Grid ===== */
+    .auto-fill-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    /* ===== RAM Layout (Repeat, Auto, Minmax) ===== */
+    .ram-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: 1.5rem;
+    }
+
+    /* ===== Responsive Grid Areas ===== */
+    .grid-layout {
+      display: grid;
+      grid-template-areas:
+        "header header"
+        "sidebar main"
+        "footer footer";
+      grid-template-columns: 250px 1fr;
+      grid-template-rows: auto 1fr auto;
+      gap: 1.5rem;
+      min-height: 500px;
+    }
+
+    @media (max-width: 768px) {
+      .grid-layout {
+        grid-template-areas:
+          "header"
+          "main"
+          "sidebar"
+          "footer";
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .grid-layout__header {
+      grid-area: header;
+      background: #2563eb;
+      color: white;
+      padding: 1.5rem;
+      border-radius: 8px;
+    }
+
+    .grid-layout__sidebar {
+      grid-area: sidebar;
+      background: white;
+      padding: 1.5rem;
+      border-radius: 8px;
+    }
+
+    .grid-layout__main {
+      grid-area: main;
+      background: white;
+      padding: 1.5rem;
+      border-radius: 8px;
+    }
+
+    .grid-layout__footer {
+      grid-area: footer;
+      background: #1e293b;
+      color: white;
+      padding: 1.5rem;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    /* ===== Container Queries ===== */
+    .card-container {
+      container-type: inline-size;
+      container-name: card;
+      background: white;
+      border-radius: 8px;
+      padding: 1rem;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .responsive-card {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .responsive-card__image {
+      width: 100%;
+      height: 200px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+    }
+
+    .responsive-card__content h3 {
+      color: #1e293b;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Container query: when container is > 400px, switch to horizontal layout */
+    @container card (min-width: 400px) {
+      .responsive-card {
+        flex-direction: row;
+      }
+
+      .responsive-card__image {
+        width: 40%;
+        height: auto;
+        min-height: 150px;
+      }
+
+      .responsive-card__content {
+        flex: 1;
+      }
+    }
+
+    /* Container query: when container is > 600px, increase font sizes */
+    @container card (min-width: 600px) {
+      .responsive-card__content h3 {
+        font-size: 1.5rem;
+      }
+
+      .responsive-card__content p {
+        font-size: 1.125rem;
+      }
+    }
+
+    /* ===== Grid Demo Containers ===== */
+    .demo-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    @media (max-width: 768px) {
+      .demo-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ===== Subgrid Example ===== */
+    .subgrid-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+
+    .subgrid-item {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 3;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .subgrid-item__header {
+      background: #2563eb;
+      color: white;
+      padding: 1rem;
+      font-weight: bold;
+    }
+
+    .subgrid-item__content {
+      padding: 1rem;
+    }
+
+    .subgrid-item__footer {
+      padding: 1rem;
+      background: #f5f5f5;
+      margin-top: auto;
+    }
+
+    /* ===== Logical Properties ===== */
+    .logical-box {
+      background: white;
+      padding-block: 2rem;
+      padding-inline: 1.5rem;
+      margin-block-end: 2rem;
+      border-radius: 8px;
+      border-inline-start: 4px solid #2563eb;
+    }
+
+    .code {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.875rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>Modern Responsive Grid & Container Queries</h1>
+
+  <section>
+    <h2>1. Auto-Fit Grid</h2>
+    <p style="margin-bottom: 1rem;">
+      <span class="code">grid-template-columns: repeat(auto-fit, minmax(250px, 1fr))</span>
+    </p>
+    <div class="auto-fit-grid">
+      <div class="grid-item">
+        <h3>Item 1</h3>
+        <p>Auto-fit will expand items to fill the row</p>
+      </div>
+      <div class="grid-item">
+        <h3>Item 2</h3>
+        <p>Items grow to fill available space</p>
+      </div>
+      <div class="grid-item">
+        <h3>Item 3</h3>
+        <p>Responsive without media queries!</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Grid Layout with Areas</h2>
+    <p style="margin-bottom: 1rem;">Semantic layout that reflows on mobile</p>
+    <div class="grid-layout">
+      <div class="grid-layout__header">
+        <h3>Header</h3>
+        <p>grid-area: header</p>
+      </div>
+      <div class="grid-layout__sidebar">
+        <h3>Sidebar</h3>
+        <p>grid-area: sidebar</p>
+        <p style="margin-top: 1rem;">Moves below main content on mobile</p>
+      </div>
+      <div class="grid-layout__main">
+        <h3>Main Content</h3>
+        <p>grid-area: main</p>
+        <p style="margin-top: 1rem;">This layout uses grid-template-areas for semantic, readable layout definitions.</p>
+      </div>
+      <div class="grid-layout__footer">
+        <p>Footer (grid-area: footer)</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Container Queries</h2>
+    <p style="margin-bottom: 1rem;">
+      Resize the browser window to see cards adapt based on their <strong>container width</strong>, not viewport width!
+    </p>
+
+    <div class="demo-grid">
+      <!-- Small container -->
+      <div>
+        <h3 style="margin-bottom: 1rem;">Small Container</h3>
+        <div class="card-container">
+          <div class="responsive-card">
+            <div class="responsive-card__image">Image</div>
+            <div class="responsive-card__content">
+              <h3>Vertical Layout</h3>
+              <p>When container is narrow, card is vertical</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Large container -->
+      <div>
+        <h3 style="margin-bottom: 1rem;">Large Container</h3>
+        <div class="card-container">
+          <div class="responsive-card">
+            <div class="responsive-card__image">Image</div>
+            <div class="responsive-card__content">
+              <h3>Horizontal Layout</h3>
+              <p>When container is wide enough (>400px), card switches to horizontal layout. When even wider (>600px), text sizes increase!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="background: white; padding: 1.5rem; border-radius: 8px; margin-top: 1rem;">
+      <h3 style="margin-bottom: 1rem;">Try It: Resizable Container</h3>
+      <p style="margin-bottom: 1rem;">Drag the handle to resize this container →</p>
+      <div class="card-container" style="resize: horizontal; overflow: auto; max-width: 100%;">
+        <div class="responsive-card">
+          <div class="responsive-card__image">Image</div>
+          <div class="responsive-card__content">
+            <h3>Resize Me!</h3>
+            <p>Drag the resize handle in the bottom-right corner to see the card adapt based on container width.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Logical Properties</h2>
+    <div class="logical-box">
+      <h3>Direction-Aware Styling</h3>
+      <p style="margin-block-start: 1rem;">
+        This box uses logical properties like <span class="code">padding-inline</span>,
+        <span class="code">margin-block-end</span>, and <span class="code">border-inline-start</span>.
+      </p>
+      <p style="margin-block-start: 1rem;">
+        These properties automatically adapt to different writing directions (LTR/RTL) and writing modes.
+      </p>
+    </div>
+
+    <div style="background: white; padding: 1.5rem; border-radius: 8px;">
+      <h3>Comparison</h3>
+      <table style="width: 100%; margin-top: 1rem; border-collapse: collapse;">
+        <thead>
+          <tr style="background: #f5f5f5;">
+            <th style="padding: 0.75rem; text-align: left;">Physical Property</th>
+            <th style="padding: 0.75rem; text-align: left;">Logical Property</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding: 0.75rem; border-top: 1px solid #e5e7eb;"><code>margin-left</code></td>
+            <td style="padding: 0.75rem; border-top: 1px solid #e5e7eb;"><code>margin-inline-start</code></td>
+          </tr>
+          <tr>
+            <td style="padding: 0.75rem; border-top: 1px solid #e5e7eb;"><code>padding-top</code></td>
+            <td style="padding: 0.75rem; border-top: 1px solid #e5e7eb;"><code>padding-block-start</code></td>
+          </tr>
+          <tr>
+            <td style="padding: 0.75rem; border-top: 1px solid #e5e7eb;"><code>border-bottom</code></td>
+            <td style="padding: 0.75rem; border-top: 1px solid #e5e7eb;"><code>border-block-end</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    console.log('💡 Modern Responsive Grid Demo');
+    console.log('✅ Auto-fit grids adapt without media queries');
+    console.log('✅ Container queries respond to parent size');
+    console.log('✅ Logical properties support internationalization');
+    console.log('🔍 Try resizing the window and the resizable container!');
+  </script>
+</body>
+</html>

@@ -13,6 +13,10 @@
     "phase1:todo": "node phase-01-advanced-javascript/projects/reactive-state-library/examples/todo-app.js",
     "phase2:drawing": "open phase-02-dom-browser-apis/examples/03-canvas-api/drawing-app.html",
     "phase2:server": "cd phase-02-dom-browser-apis/projects/collaborative-whiteboard/server && npm start",
+    "phase3:design-system": "open phase-03-css-animations/examples/01-css-architecture/design-system.html",
+    "phase3:grid": "open phase-03-css-animations/examples/02-modern-layouts/responsive-grid.html",
+    "phase3:scroll": "open phase-03-css-animations/examples/05-scroll-animations/scroll-reveal.html",
+    "phase3:project": "open phase-03-css-animations/projects/animated-landing-page/public/index.html",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{js,json,md}\""
   },

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Design System with CSS Custom Properties</title>
+  <style>
+    /**
+     * Design Tokens System
+     * Demonstrates advanced CSS custom properties usage
+     */
+
+    :root {
+      /* Color System - HSL for easy manipulation */
+      --color-primary-h: 220;
+      --color-primary-s: 90%;
+      --color-primary-l: 55%;
+      --color-primary: hsl(
+        var(--color-primary-h),
+        var(--color-primary-s),
+        var(--color-primary-l)
+      );
+      --color-primary-light: hsl(
+        var(--color-primary-h),
+        var(--color-primary-s),
+        calc(var(--color-primary-l) + 15%)
+      );
+      --color-primary-dark: hsl(
+        var(--color-primary-h),
+        var(--color-primary-s),
+        calc(var(--color-primary-l) - 15%)
+      );
+
+      /* Spacing Scale */
+      --space-unit: 1rem;
+      --space-3xs: calc(var(--space-unit) * 0.125); /* 2px */
+      --space-2xs: calc(var(--space-unit) * 0.25);  /* 4px */
+      --space-xs: calc(var(--space-unit) * 0.5);    /* 8px */
+      --space-sm: calc(var(--space-unit) * 0.75);   /* 12px */
+      --space-md: var(--space-unit);                /* 16px */
+      --space-lg: calc(var(--space-unit) * 1.5);    /* 24px */
+      --space-xl: calc(var(--space-unit) * 2);      /* 32px */
+      --space-2xl: calc(var(--space-unit) * 3);     /* 48px */
+      --space-3xl: calc(var(--space-unit) * 4);     /* 64px */
+
+      /* Typography Scale */
+      --font-size-base: 1rem;
+      --font-size-sm: calc(var(--font-size-base) * 0.875);
+      --font-size-lg: calc(var(--font-size-base) * 1.125);
+      --font-size-xl: calc(var(--font-size-base) * 1.25);
+      --font-size-2xl: calc(var(--font-size-base) * 1.5);
+      --font-size-3xl: calc(var(--font-size-base) * 2);
+      --font-size-4xl: calc(var(--font-size-base) * 3);
+
+      /* Border Radius */
+      --radius-sm: 0.25rem;
+      --radius-md: 0.5rem;
+      --radius-lg: 1rem;
+      --radius-full: 9999px;
+
+      /* Shadows */
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+      --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+      --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
+
+      /* Transitions */
+      --transition-fast: 150ms;
+      --transition-base: 300ms;
+      --transition-slow: 500ms;
+      --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Dark theme tokens */
+    [data-theme="dark"] {
+      --color-bg: #1a1a1a;
+      --color-text: #ffffff;
+      --color-surface: #2a2a2a;
+    }
+
+    [data-theme="light"] {
+      --color-bg: #ffffff;
+      --color-text: #1a1a1a;
+      --color-surface: #f5f5f5;
+    }
+
+    /* Base Styles */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+      background: var(--color-bg);
+      color: var(--color-text);
+      padding: var(--space-2xl);
+    }
+
+    /* BEM Component Example */
+    .card {
+      background: var(--color-surface);
+      border-radius: var(--radius-lg);
+      padding: var(--space-lg);
+      box-shadow: var(--shadow-md);
+      transition: all var(--transition-base) var(--ease);
+      margin-bottom: var(--space-lg);
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .card__header {
+      margin-bottom: var(--space-md);
+    }
+
+    .card__title {
+      font-size: var(--font-size-2xl);
+      font-weight: 700;
+      color: var(--color-primary);
+      margin-bottom: var(--space-xs);
+    }
+
+    .card__subtitle {
+      font-size: var(--font-size-sm);
+      opacity: 0.7;
+    }
+
+    .card__content {
+      margin-bottom: var(--space-md);
+    }
+
+    .card__footer {
+      display: flex;
+      gap: var(--space-sm);
+    }
+
+    /* Button Component with Modifiers */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      padding: var(--space-sm) var(--space-lg);
+      font-size: var(--font-size-base);
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: all var(--transition-base) var(--ease);
+    }
+
+    .btn--primary {
+      background: var(--color-primary);
+      color: white;
+    }
+
+    .btn--primary:hover {
+      background: var(--color-primary-dark);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+    }
+
+    .btn--secondary {
+      background: transparent;
+      color: var(--color-primary);
+      border: 2px solid var(--color-primary);
+    }
+
+    .btn--secondary:hover {
+      background: var(--color-primary);
+      color: white;
+    }
+
+    .btn--small {
+      padding: var(--space-xs) var(--space-md);
+      font-size: var(--font-size-sm);
+    }
+
+    .btn--large {
+      padding: var(--space-md) var(--space-xl);
+      font-size: var(--font-size-lg);
+    }
+
+    /* Theme Toggle */
+    .theme-toggle {
+      position: fixed;
+      top: var(--space-lg);
+      right: var(--space-lg);
+    }
+
+    /* Color Palette Display */
+    .color-palette {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: var(--space-md);
+      margin: var(--space-2xl) 0;
+    }
+
+    .color-swatch {
+      height: 100px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: flex-end;
+      padding: var(--space-sm);
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: white;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .color-swatch--primary { background: var(--color-primary); }
+    .color-swatch--primary-light { background: var(--color-primary-light); }
+    .color-swatch--primary-dark { background: var(--color-primary-dark); }
+
+    /* Spacing Scale Display */
+    .spacing-demo {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin: var(--space-2xl) 0;
+    }
+
+    .spacing-demo__item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+    }
+
+    .spacing-demo__visual {
+      background: var(--color-primary);
+      height: 20px;
+    }
+
+    .spacing-demo__label {
+      font-family: monospace;
+      font-size: var(--font-size-sm);
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <div class="theme-toggle">
+    <button class="btn btn--primary btn--small" id="themeToggle">
+      Toggle Theme
+    </button>
+  </div>
+
+  <h1 style="font-size: var(--font-size-4xl); margin-bottom: var(--space-2xl);">
+    Design System Demo
+  </h1>
+
+  <section>
+    <h2 style="font-size: var(--font-size-3xl); margin-bottom: var(--space-lg);">
+      Color Palette
+    </h2>
+    <div class="color-palette">
+      <div class="color-swatch color-swatch--primary">Primary</div>
+      <div class="color-swatch color-swatch--primary-light">Primary Light</div>
+      <div class="color-swatch color-swatch--primary-dark">Primary Dark</div>
+    </div>
+  </section>
+
+  <section>
+    <h2 style="font-size: var(--font-size-3xl); margin-bottom: var(--space-lg);">
+      Spacing Scale
+    </h2>
+    <div class="spacing-demo">
+      <div class="spacing-demo__item">
+        <div class="spacing-demo__visual" style="width: var(--space-3xs);"></div>
+        <span class="spacing-demo__label">--space-3xs (2px)</span>
+      </div>
+      <div class="spacing-demo__item">
+        <div class="spacing-demo__visual" style="width: var(--space-xs);"></div>
+        <span class="spacing-demo__label">--space-xs (8px)</span>
+      </div>
+      <div class="spacing-demo__item">
+        <div class="spacing-demo__visual" style="width: var(--space-md);"></div>
+        <span class="spacing-demo__label">--space-md (16px)</span>
+      </div>
+      <div class="spacing-demo__item">
+        <div class="spacing-demo__visual" style="width: var(--space-lg);"></div>
+        <span class="spacing-demo__label">--space-lg (24px)</span>
+      </div>
+      <div class="spacing-demo__item">
+        <div class="spacing-demo__visual" style="width: var(--space-2xl);"></div>
+        <span class="spacing-demo__label">--space-2xl (48px)</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 style="font-size: var(--font-size-3xl); margin-bottom: var(--space-lg);">
+      Components
+    </h2>
+
+    <div class="card">
+      <div class="card__header">
+        <h3 class="card__title">Card Component</h3>
+        <p class="card__subtitle">Using BEM methodology</p>
+      </div>
+      <div class="card__content">
+        <p>This card demonstrates the BEM naming convention and design tokens in action. All spacing, colors, and transitions are defined using CSS custom properties.</p>
+      </div>
+      <div class="card__footer">
+        <button class="btn btn--primary">Primary Action</button>
+        <button class="btn btn--secondary">Secondary</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__header">
+        <h3 class="card__title">Button Variants</h3>
+        <p class="card__subtitle">Multiple modifiers</p>
+      </div>
+      <div class="card__content">
+        <div style="display: flex; flex-wrap: wrap; gap: var(--space-md);">
+          <button class="btn btn--primary btn--small">Small Primary</button>
+          <button class="btn btn--primary">Default Primary</button>
+          <button class="btn btn--primary btn--large">Large Primary</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: var(--space-md); margin-top: var(--space-md);">
+          <button class="btn btn--secondary btn--small">Small Secondary</button>
+          <button class="btn btn--secondary">Default Secondary</button>
+          <button class="btn btn--secondary btn--large">Large Secondary</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // Theme Toggle
+    const themeToggle = document.getElementById('themeToggle');
+    const body = document.body;
+
+    themeToggle.addEventListener('click', () => {
+      const currentTheme = body.getAttribute('data-theme');
+      const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+      body.setAttribute('data-theme', newTheme);
+    });
+
+    // Dynamic color manipulation
+    function setHue(hue) {
+      document.documentElement.style.setProperty('--color-primary-h', hue);
+    }
+
+    // Example: Change hue on click
+    document.querySelectorAll('.color-swatch').forEach((swatch, index) => {
+      swatch.addEventListener('click', () => {
+        setHue(index * 120); // 0, 120, 240
+      });
+    });
+
+    console.log('💡 Click on color swatches to change the primary color hue!');
+    console.log('💡 Design tokens make theming incredibly flexible');
+  </script>
+</body>
+</html>

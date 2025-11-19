@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scroll Animations with GSAP ScrollTrigger</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0a0a0a;
+      color: white;
+      overflow-x: hidden;
+    }
+
+    section {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4rem 2rem;
+      position: relative;
+    }
+
+    .container {
+      max-width: 1200px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 4rem);
+      margin-bottom: 1rem;
+    }
+
+    h2 {
+      font-size: clamp(1.5rem, 4vw, 3rem);
+      margin-bottom: 2rem;
+    }
+
+    /* Hero Section */
+    .hero {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      text-align: center;
+    }
+
+    .hero__title {
+      opacity: 0;
+      transform: translateY(50px);
+    }
+
+    .hero__subtitle {
+      opacity: 0;
+      transform: translateY(30px);
+      font-size: 1.5rem;
+      margin-top: 1rem;
+    }
+
+    /* Fade In Section */
+    .fade-section {
+      background: #1a1a1a;
+    }
+
+    .fade-box {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      padding: 3rem;
+      border-radius: 16px;
+      margin-bottom: 2rem;
+      opacity: 0;
+      transform: translateY(50px);
+    }
+
+    /* Parallax Section */
+    .parallax-section {
+      background: #2a2a2a;
+      overflow: hidden;
+    }
+
+    .parallax-layer {
+      width: 200px;
+      height: 200px;
+      border-radius: 16px;
+      position: absolute;
+      opacity: 0.6;
+    }
+
+    .parallax-layer:nth-child(1) {
+      background: #ff6b6b;
+      top: 20%;
+      left: 10%;
+    }
+
+    .parallax-layer:nth-child(2) {
+      background: #4ecdc4;
+      top: 50%;
+      right: 10%;
+    }
+
+    .parallax-layer:nth-child(3) {
+      background: #ffe66d;
+      bottom: 20%;
+      left: 30%;
+    }
+
+    /* Pin Section */
+    .pin-section {
+      background: #0a0a0a;
+      min-height: 200vh;
+    }
+
+    .pin-content {
+      background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+      padding: 3rem;
+      border-radius: 16px;
+      transform: scale(0.8);
+      opacity: 0;
+    }
+
+    /* Horizontal Scroll */
+    .horizontal-section {
+      min-height: auto;
+    }
+
+    .horizontal-container {
+      display: flex;
+      gap: 2rem;
+      padding: 2rem 0;
+    }
+
+    .horizontal-panel {
+      min-width: 80vw;
+      height: 80vh;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      font-weight: bold;
+    }
+
+    .horizontal-panel:nth-child(1) { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .horizontal-panel:nth-child(2) { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+    .horizontal-panel:nth-child(3) { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+    .horizontal-panel:nth-child(4) { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+
+    /* Text Reveal */
+    .text-reveal-section {
+      background: #1a1a1a;
+    }
+
+    .text-reveal {
+      font-size: clamp(2rem, 5vw, 5rem);
+      font-weight: bold;
+      line-height: 1.2;
+    }
+
+    .text-reveal__line {
+      display: block;
+      overflow: hidden;
+    }
+
+    .text-reveal__word {
+      display: inline-block;
+      transform: translateY(100%);
+      opacity: 0;
+    }
+
+    /* Progress Bar */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      transform-origin: left;
+      transform: scaleX(0);
+      z-index: 1000;
+    }
+
+    /* Counter */
+    .counter-section {
+      background: #2a2a2a;
+      text-align: center;
+    }
+
+    .counter {
+      font-size: clamp(4rem, 10vw, 8rem);
+      font-weight: bold;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar"></div>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container">
+      <h1 class="hero__title">Scroll Animations</h1>
+      <p class="hero__subtitle">Powered by GSAP ScrollTrigger</p>
+    </div>
+  </section>
+
+  <!-- Fade In Section -->
+  <section class="fade-section">
+    <div class="container">
+      <h2>Fade In on Scroll</h2>
+      <div class="fade-box">
+        <h3 style="font-size: 2rem; margin-bottom: 1rem;">Box 1</h3>
+        <p>This box fades in and slides up as you scroll</p>
+      </div>
+      <div class="fade-box">
+        <h3 style="font-size: 2rem; margin-bottom: 1rem;">Box 2</h3>
+        <p>Each box has a staggered delay</p>
+      </div>
+      <div class="fade-box">
+        <h3 style="font-size: 2rem; margin-bottom: 1rem;">Box 3</h3>
+        <p>Creating a cascading effect</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Parallax Section -->
+  <section class="parallax-section">
+    <div class="parallax-layer"></div>
+    <div class="parallax-layer"></div>
+    <div class="parallax-layer"></div>
+    <div class="container">
+      <h2>Parallax Layers</h2>
+      <p style="font-size: 1.25rem;">The colored squares move at different speeds as you scroll</p>
+    </div>
+  </section>
+
+  <!-- Pin Section -->
+  <section class="pin-section">
+    <div class="container">
+      <div class="pin-content">
+        <h2>Pinned Section</h2>
+        <p style="font-size: 1.25rem; margin-top: 1rem;">
+          This content stays pinned while you scroll through this section,
+          then scales up and fades in!
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Text Reveal -->
+  <section class="text-reveal-section">
+    <div class="container">
+      <div class="text-reveal">
+        <span class="text-reveal__line">
+          <span class="text-reveal__word">Text</span>
+        </span>
+        <span class="text-reveal__line">
+          <span class="text-reveal__word">Reveal</span>
+        </span>
+        <span class="text-reveal__line">
+          <span class="text-reveal__word">Animation</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Counter Section -->
+  <section class="counter-section">
+    <div class="container">
+      <h2>Animated Counter</h2>
+      <div class="counter">0</div>
+      <p style="margin-top: 2rem; font-size: 1.25rem;">Counts up when you scroll into view</p>
+    </div>
+  </section>
+
+  <!-- Horizontal Scroll Section -->
+  <section class="horizontal-section">
+    <h2 style="text-align: center; margin-bottom: 2rem;">Horizontal Scroll</h2>
+    <div class="horizontal-container">
+      <div class="horizontal-panel">Panel 1</div>
+      <div class="horizontal-panel">Panel 2</div>
+      <div class="horizontal-panel">Panel 3</div>
+      <div class="horizontal-panel">Panel 4</div>
+    </div>
+  </section>
+
+  <!-- Final Section -->
+  <section class="hero">
+    <div class="container">
+      <h2>The End</h2>
+      <p style="font-size: 1.25rem; margin-top: 1rem;">
+        Scroll back up to see the animations again!
+      </p>
+    </div>
+  </section>
+
+  <!-- GSAP and ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+  <script>
+    // Register ScrollTrigger plugin
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Progress Bar
+    gsap.to('.progress-bar', {
+      scaleX: 1,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: 'body',
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 0.3
+      }
+    });
+
+    // Hero Animation
+    gsap.timeline({
+      defaults: { duration: 1, ease: 'power3.out' }
+    })
+    .to('.hero__title', { opacity: 1, y: 0 })
+    .to('.hero__subtitle', { opacity: 1, y: 0 }, '-=0.7');
+
+    // Fade In Boxes
+    gsap.utils.toArray('.fade-box').forEach((box, index) => {
+      gsap.from(box, {
+        opacity: 0,
+        y: 50,
+        duration: 0.8,
+        scrollTrigger: {
+          trigger: box,
+          start: 'top 80%',
+          end: 'top 50%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+    });
+
+    // Parallax Layers
+    gsap.utils.toArray('.parallax-layer').forEach((layer, index) => {
+      const speed = (index + 1) * 0.5;
+      gsap.to(layer, {
+        y: () => (ScrollTrigger.maxScroll(window) * speed) * -1,
+        ease: 'none',
+        scrollTrigger: {
+          start: 0,
+          end: 'max',
+          invalidateOnRefresh: true,
+          scrub: 0
+        }
+      });
+    });
+
+    // Pin Section
+    gsap.timeline({
+      scrollTrigger: {
+        trigger: '.pin-section',
+        start: 'top top',
+        end: '+=100%',
+        pin: true,
+        scrub: 1
+      }
+    })
+    .to('.pin-content', {
+      scale: 1,
+      opacity: 1,
+      duration: 1
+    });
+
+    // Text Reveal
+    gsap.utils.toArray('.text-reveal__word').forEach((word, index) => {
+      gsap.to(word, {
+        y: 0,
+        opacity: 1,
+        duration: 0.8,
+        delay: index * 0.2,
+        scrollTrigger: {
+          trigger: '.text-reveal-section',
+          start: 'top 70%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+    });
+
+    // Counter Animation
+    gsap.to('.counter', {
+      textContent: 1000,
+      duration: 2,
+      ease: 'power1.inOut',
+      snap: { textContent: 1 },
+      scrollTrigger: {
+        trigger: '.counter-section',
+        start: 'top 70%',
+        toggleActions: 'play none none reverse'
+      },
+      onUpdate: function() {
+        this.targets()[0].textContent = Math.round(this.targets()[0].textContent);
+      }
+    });
+
+    // Horizontal Scroll
+    const horizontalContainer = document.querySelector('.horizontal-container');
+    const panels = gsap.utils.toArray('.horizontal-panel');
+
+    gsap.to(panels, {
+      xPercent: -100 * (panels.length - 1),
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.horizontal-section',
+        pin: true,
+        scrub: 1,
+        snap: 1 / (panels.length - 1),
+        end: () => '+=' + horizontalContainer.offsetWidth
+      }
+    });
+
+    // Log info
+    console.log('🎬 GSAP ScrollTrigger Animations Loaded');
+    console.log('✅ Progress bar');
+    console.log('✅ Fade in animations');
+    console.log('✅ Parallax effects');
+    console.log('✅ Pinned sections');
+    console.log('✅ Text reveals');
+    console.log('✅ Counter animations');
+    console.log('✅ Horizontal scroll');
+
+    // Debug markers (uncomment to see trigger points)
+    // ScrollTrigger.create({
+    //   markers: true
+    // });
+  </script>
+</body>
+</html>
