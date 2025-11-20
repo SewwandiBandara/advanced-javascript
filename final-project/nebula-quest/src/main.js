@@ -60,15 +60,8 @@ function checkCompatibility() {
   }
 
   // Check for required ES6+ features
-  try {
-    // Test async/await
-    eval('(async () => {})');
-    // Test classes
-    eval('class Test {}');
-    // Test modules (already using them)
-  } catch (e) {
-    errors.push('Modern JavaScript features not supported');
-  }
+  // Already using modules and classes in the codebase
+  // If the code loaded this far, ES6+ is supported
 
   return errors;
 }
