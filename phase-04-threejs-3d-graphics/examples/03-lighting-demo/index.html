@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Three.js Lighting Demo</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 300px;
+    }
+
+    #controls h2 {
+      margin-bottom: 15px;
+      font-size: 18px;
+    }
+
+    .control-group {
+      margin-bottom: 15px;
+    }
+
+    .control-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    button {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+
+    button.active {
+      background: #2196F3;
+    }
+
+    .value-display {
+      display: inline-block;
+      float: right;
+      color: #4CAF50;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="controls">
+    <h2>Lighting Controls</h2>
+
+    <div class="control-group">
+      <button id="btn-ambient" class="active">Ambient Light</button>
+      <button id="btn-directional">Directional Light</button>
+      <button id="btn-point">Point Light</button>
+      <button id="btn-spot">Spot Light</button>
+      <button id="btn-hemisphere">Hemisphere Light</button>
+    </div>
+
+    <div class="control-group">
+      <label>
+        Intensity: <span id="intensity-value" class="value-display">1.0</span>
+      </label>
+      <input type="range" id="intensity" min="0" max="2" step="0.1" value="1">
+    </div>
+
+    <div class="control-group">
+      <label>
+        Red: <span id="red-value" class="value-display">255</span>
+      </label>
+      <input type="range" id="red" min="0" max="255" step="1" value="255">
+    </div>
+
+    <div class="control-group">
+      <label>
+        Green: <span id="green-value" class="value-display">255</span>
+      </label>
+      <input type="range" id="green" min="0" max="255" step="1" value="255">
+    </div>
+
+    <div class="control-group">
+      <label>
+        Blue: <span id="blue-value" class="value-display">255</span>
+      </label>
+      <input type="range" id="blue" min="0" max="255" step="1" value="255">
+    </div>
+
+    <div class="control-group">
+      <button id="toggle-helper">Toggle Light Helper</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Scene setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1a1a);
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(
+      75,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      1000
+    );
+    camera.position.set(5, 5, 5);
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    // Controls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // Ground
+    const groundGeometry = new THREE.PlaneGeometry(20, 20);
+    const groundMaterial = new THREE.MeshStandardMaterial({
+      color: 0x404040,
+      roughness: 0.8,
+      metalness: 0.2
+    });
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Create various objects to showcase lighting
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 32, 32),
+      new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.4, metalness: 0.6 })
+    );
+    sphere.position.set(-3, 1, 0);
+    sphere.castShadow = true;
+    scene.add(sphere);
+
+    const cube = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 1.5, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x4ecdc4, roughness: 0.3, metalness: 0.7 })
+    );
+    cube.position.set(0, 0.75, 0);
+    cube.castShadow = true;
+    scene.add(cube);
+
+    const torus = new THREE.Mesh(
+      new THREE.TorusGeometry(0.8, 0.3, 16, 100),
+      new THREE.MeshStandardMaterial({ color: 0xffe66d, roughness: 0.5, metalness: 0.5 })
+    );
+    torus.position.set(3, 1, 0);
+    torus.castShadow = true;
+    scene.add(torus);
+
+    // Lights
+    const lights = {
+      ambient: new THREE.AmbientLight(0xffffff, 0.5),
+      directional: new THREE.DirectionalLight(0xffffff, 1),
+      point: new THREE.PointLight(0xffffff, 1, 100),
+      spot: new THREE.SpotLight(0xffffff, 1),
+      hemisphere: new THREE.HemisphereLight(0xffffff, 0x444444, 1)
+    };
+
+    // Configure directional light
+    lights.directional.position.set(5, 10, 5);
+    lights.directional.castShadow = true;
+    lights.directional.shadow.mapSize.width = 2048;
+    lights.directional.shadow.mapSize.height = 2048;
+    lights.directional.shadow.camera.near = 0.5;
+    lights.directional.shadow.camera.far = 50;
+    lights.directional.shadow.camera.left = -10;
+    lights.directional.shadow.camera.right = 10;
+    lights.directional.shadow.camera.top = 10;
+    lights.directional.shadow.camera.bottom = -10;
+
+    // Configure point light
+    lights.point.position.set(0, 5, 0);
+    lights.point.castShadow = true;
+
+    // Configure spot light
+    lights.spot.position.set(5, 10, 5);
+    lights.spot.angle = Math.PI / 6;
+    lights.spot.penumbra = 0.3;
+    lights.spot.decay = 2;
+    lights.spot.distance = 200;
+    lights.spot.castShadow = true;
+
+    // Light helpers
+    const helpers = {
+      directional: new THREE.DirectionalLightHelper(lights.directional, 1),
+      point: new THREE.PointLightHelper(lights.point, 0.5),
+      spot: new THREE.SpotLightHelper(lights.spot),
+      hemisphere: new THREE.HemisphereLightHelper(lights.hemisphere, 1)
+    };
+
+    // Current light state
+    let currentLight = 'ambient';
+    let showHelper = false;
+
+    function setActiveLight(lightName) {
+      // Remove all lights and helpers
+      Object.values(lights).forEach(light => scene.remove(light));
+      Object.values(helpers).forEach(helper => scene.remove(helper));
+
+      // Add selected light
+      scene.add(lights[lightName]);
+
+      // Add helper if enabled
+      if (showHelper && helpers[lightName]) {
+        scene.add(helpers[lightName]);
+      }
+
+      currentLight = lightName;
+    }
+
+    // Initialize with ambient light
+    setActiveLight('ambient');
+
+    // UI Controls
+    const intensitySlider = document.getElementById('intensity');
+    const intensityValue = document.getElementById('intensity-value');
+    const redSlider = document.getElementById('red');
+    const redValue = document.getElementById('red-value');
+    const greenSlider = document.getElementById('green');
+    const greenValue = document.getElementById('green-value');
+    const blueSlider = document.getElementById('blue');
+    const blueValue = document.getElementById('blue-value');
+
+    intensitySlider.addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      intensityValue.textContent = value.toFixed(1);
+      lights[currentLight].intensity = value;
+    });
+
+    function updateColor() {
+      const r = parseInt(redSlider.value) / 255;
+      const g = parseInt(greenSlider.value) / 255;
+      const b = parseInt(blueSlider.value) / 255;
+
+      redValue.textContent = redSlider.value;
+      greenValue.textContent = greenSlider.value;
+      blueValue.textContent = blueSlider.value;
+
+      lights[currentLight].color.setRGB(r, g, b);
+
+      if (currentLight === 'hemisphere') {
+        lights.hemisphere.groundColor.setRGB(r * 0.5, g * 0.5, b * 0.5);
+      }
+    }
+
+    redSlider.addEventListener('input', updateColor);
+    greenSlider.addEventListener('input', updateColor);
+    blueSlider.addEventListener('input', updateColor);
+
+    // Light type buttons
+    const buttons = {
+      ambient: document.getElementById('btn-ambient'),
+      directional: document.getElementById('btn-directional'),
+      point: document.getElementById('btn-point'),
+      spot: document.getElementById('btn-spot'),
+      hemisphere: document.getElementById('btn-hemisphere')
+    };
+
+    Object.entries(buttons).forEach(([name, button]) => {
+      button.addEventListener('click', () => {
+        // Update button states
+        Object.values(buttons).forEach(btn => btn.classList.remove('active'));
+        button.classList.add('active');
+
+        // Switch light
+        setActiveLight(name);
+
+        // Update sliders to match new light
+        intensitySlider.value = lights[name].intensity;
+        intensityValue.textContent = lights[name].intensity.toFixed(1);
+
+        const color = lights[name].color;
+        redSlider.value = Math.round(color.r * 255);
+        greenSlider.value = Math.round(color.g * 255);
+        blueSlider.value = Math.round(color.b * 255);
+        updateColor();
+      });
+    });
+
+    // Toggle helper button
+    document.getElementById('toggle-helper').addEventListener('click', () => {
+      showHelper = !showHelper;
+      setActiveLight(currentLight);
+    });
+
+    // Animation
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Rotate objects
+      cube.rotation.x += 0.01;
+      cube.rotation.y += 0.01;
+      sphere.rotation.y += 0.005;
+      torus.rotation.x += 0.01;
+      torus.rotation.y += 0.005;
+
+      // Move point light in a circle
+      if (currentLight === 'point') {
+        const time = Date.now() * 0.001;
+        lights.point.position.x = Math.sin(time) * 5;
+        lights.point.position.z = Math.cos(time) * 5;
+      }
+
+      // Update helpers
+      if (showHelper && helpers[currentLight]) {
+        helpers[currentLight].update();
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

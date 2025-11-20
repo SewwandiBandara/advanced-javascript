@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Three.js Particle System</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 300px;
+    }
+
+    #controls h2 {
+      margin-bottom: 15px;
+      font-size: 18px;
+    }
+
+    button {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+
+    button.active {
+      background: #2196F3;
+    }
+
+    .control-group {
+      margin-bottom: 15px;
+    }
+
+    .control-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    .value-display {
+      display: inline-block;
+      float: right;
+      color: #4CAF50;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="controls">
+    <h2>Particle System</h2>
+
+    <div class="control-group">
+      <button id="btn-galaxy" class="active">Galaxy</button>
+      <button id="btn-wave">Wave</button>
+      <button id="btn-sphere">Sphere</button>
+      <button id="btn-cube">Cube</button>
+      <button id="btn-random">Random</button>
+    </div>
+
+    <div class="control-group">
+      <label>
+        Particle Count: <span id="count-value" class="value-display">10000</span>
+      </label>
+      <input type="range" id="count" min="1000" max="50000" step="1000" value="10000">
+    </div>
+
+    <div class="control-group">
+      <label>
+        Particle Size: <span id="size-value" class="value-display">0.05</span>
+      </label>
+      <input type="range" id="size" min="0.01" max="0.2" step="0.01" value="0.05">
+    </div>
+
+    <div class="control-group">
+      <label>
+        Speed: <span id="speed-value" class="value-display">1.0</span>
+      </label>
+      <input type="range" id="speed" min="0" max="5" step="0.1" value="1">
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Scene setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000011);
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(
+      75,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      1000
+    );
+    camera.position.set(0, 5, 10);
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    // Controls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+
+    // Particle parameters
+    let particleCount = 10000;
+    let particleSize = 0.05;
+    let animationSpeed = 1.0;
+    let currentPattern = 'galaxy';
+
+    // Particle system
+    let particles = null;
+    let positions = null;
+    let colors = null;
+    let velocities = null;
+
+    function generateParticles(pattern) {
+      // Remove existing particles
+      if (particles) {
+        scene.remove(particles);
+        particles.geometry.dispose();
+        particles.material.dispose();
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      positions = new Float32Array(particleCount * 3);
+      colors = new Float32Array(particleCount * 3);
+      velocities = new Float32Array(particleCount * 3);
+
+      switch (pattern) {
+        case 'galaxy':
+          generateGalaxy();
+          break;
+        case 'wave':
+          generateWave();
+          break;
+        case 'sphere':
+          generateSphere();
+          break;
+        case 'cube':
+          generateCube();
+          break;
+        case 'random':
+          generateRandom();
+          break;
+      }
+
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const material = new THREE.PointsMaterial({
+        size: particleSize,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.8,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      particles = new THREE.Points(geometry, material);
+      scene.add(particles);
+    }
+
+    function generateGalaxy() {
+      const branches = 3;
+      const spin = 1;
+
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+
+        const radius = Math.random() * 5;
+        const spinAngle = radius * spin;
+        const branchAngle = (i % branches) / branches * Math.PI * 2;
+
+        const randomX = Math.pow(Math.random(), 3) * (Math.random() < 0.5 ? 1 : -1);
+        const randomY = Math.pow(Math.random(), 3) * (Math.random() < 0.5 ? 1 : -1);
+        const randomZ = Math.pow(Math.random(), 3) * (Math.random() < 0.5 ? 1 : -1);
+
+        positions[i3] = Math.cos(branchAngle + spinAngle) * radius + randomX;
+        positions[i3 + 1] = randomY;
+        positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * radius + randomZ;
+
+        // Color based on distance
+        const mixedColor = new THREE.Color();
+        const innerColor = new THREE.Color('#ff6030');
+        const outerColor = new THREE.Color('#1b3984');
+        mixedColor.lerpColors(innerColor, outerColor, radius / 5);
+
+        colors[i3] = mixedColor.r;
+        colors[i3 + 1] = mixedColor.g;
+        colors[i3 + 2] = mixedColor.b;
+
+        velocities[i3] = 0;
+        velocities[i3 + 1] = 0;
+        velocities[i3 + 2] = 0;
+      }
+    }
+
+    function generateWave() {
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+
+        const x = (Math.random() - 0.5) * 20;
+        const z = (Math.random() - 0.5) * 20;
+        const y = Math.sin(x * 0.5) * Math.cos(z * 0.5) * 2;
+
+        positions[i3] = x;
+        positions[i3 + 1] = y;
+        positions[i3 + 2] = z;
+
+        colors[i3] = Math.abs(Math.sin(x * 0.2));
+        colors[i3 + 1] = Math.abs(Math.cos(z * 0.2));
+        colors[i3 + 2] = 0.5 + y * 0.1;
+
+        velocities[i3] = (Math.random() - 0.5) * 0.02;
+        velocities[i3 + 1] = (Math.random() - 0.5) * 0.02;
+        velocities[i3 + 2] = (Math.random() - 0.5) * 0.02;
+      }
+    }
+
+    function generateSphere() {
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+
+        const radius = 5;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+
+        positions[i3] = radius * Math.sin(phi) * Math.cos(theta);
+        positions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+        positions[i3 + 2] = radius * Math.cos(phi);
+
+        colors[i3] = Math.abs(positions[i3] / radius);
+        colors[i3 + 1] = Math.abs(positions[i3 + 1] / radius);
+        colors[i3 + 2] = Math.abs(positions[i3 + 2] / radius);
+
+        velocities[i3] = 0;
+        velocities[i3 + 1] = 0;
+        velocities[i3 + 2] = 0;
+      }
+    }
+
+    function generateCube() {
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+
+        positions[i3] = (Math.random() - 0.5) * 10;
+        positions[i3 + 1] = (Math.random() - 0.5) * 10;
+        positions[i3 + 2] = (Math.random() - 0.5) * 10;
+
+        colors[i3] = Math.random();
+        colors[i3 + 1] = Math.random();
+        colors[i3 + 2] = Math.random();
+
+        velocities[i3] = (Math.random() - 0.5) * 0.05;
+        velocities[i3 + 1] = (Math.random() - 0.5) * 0.05;
+        velocities[i3 + 2] = (Math.random() - 0.5) * 0.05;
+      }
+    }
+
+    function generateRandom() {
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+
+        positions[i3] = (Math.random() - 0.5) * 20;
+        positions[i3 + 1] = (Math.random() - 0.5) * 20;
+        positions[i3 + 2] = (Math.random() - 0.5) * 20;
+
+        colors[i3] = Math.random();
+        colors[i3 + 1] = Math.random();
+        colors[i3 + 2] = Math.random();
+
+        velocities[i3] = (Math.random() - 0.5) * 0.1;
+        velocities[i3 + 1] = (Math.random() - 0.5) * 0.1;
+        velocities[i3 + 2] = (Math.random() - 0.5) * 0.1;
+      }
+    }
+
+    // Initialize with galaxy
+    generateParticles('galaxy');
+
+    // UI Controls
+    const buttons = {
+      galaxy: document.getElementById('btn-galaxy'),
+      wave: document.getElementById('btn-wave'),
+      sphere: document.getElementById('btn-sphere'),
+      cube: document.getElementById('btn-cube'),
+      random: document.getElementById('btn-random')
+    };
+
+    Object.entries(buttons).forEach(([name, button]) => {
+      button.addEventListener('click', () => {
+        Object.values(buttons).forEach(btn => btn.classList.remove('active'));
+        button.classList.add('active');
+        currentPattern = name;
+        generateParticles(name);
+      });
+    });
+
+    // Sliders
+    const countSlider = document.getElementById('count');
+    const countValue = document.getElementById('count-value');
+    const sizeSlider = document.getElementById('size');
+    const sizeValue = document.getElementById('size-value');
+    const speedSlider = document.getElementById('speed');
+    const speedValue = document.getElementById('speed-value');
+
+    countSlider.addEventListener('input', (e) => {
+      particleCount = parseInt(e.target.value);
+      countValue.textContent = particleCount;
+      generateParticles(currentPattern);
+    });
+
+    sizeSlider.addEventListener('input', (e) => {
+      particleSize = parseFloat(e.target.value);
+      sizeValue.textContent = particleSize.toFixed(2);
+      if (particles) {
+        particles.material.size = particleSize;
+      }
+    });
+
+    speedSlider.addEventListener('input', (e) => {
+      animationSpeed = parseFloat(e.target.value);
+      speedValue.textContent = animationSpeed.toFixed(1);
+    });
+
+    // Animation
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const elapsedTime = clock.getElapsedTime();
+
+      if (particles) {
+        if (currentPattern === 'galaxy') {
+          particles.rotation.y = elapsedTime * 0.05 * animationSpeed;
+        } else if (currentPattern === 'wave') {
+          const positions = particles.geometry.attributes.position.array;
+          for (let i = 0; i < particleCount; i++) {
+            const i3 = i * 3;
+            const x = positions[i3];
+            const z = positions[i3 + 2];
+            positions[i3 + 1] = Math.sin(x * 0.5 + elapsedTime * animationSpeed) *
+                                Math.cos(z * 0.5 + elapsedTime * animationSpeed) * 2;
+          }
+          particles.geometry.attributes.position.needsUpdate = true;
+        } else if (currentPattern === 'cube' || currentPattern === 'random') {
+          const positions = particles.geometry.attributes.position.array;
+          for (let i = 0; i < particleCount; i++) {
+            const i3 = i * 3;
+            positions[i3] += velocities[i3] * animationSpeed;
+            positions[i3 + 1] += velocities[i3 + 1] * animationSpeed;
+            positions[i3 + 2] += velocities[i3 + 2] * animationSpeed;
+
+            // Bounce off boundaries
+            const boundary = 10;
+            if (Math.abs(positions[i3]) > boundary) velocities[i3] *= -1;
+            if (Math.abs(positions[i3 + 1]) > boundary) velocities[i3 + 1] *= -1;
+            if (Math.abs(positions[i3 + 2]) > boundary) velocities[i3 + 2] *= -1;
+          }
+          particles.geometry.attributes.position.needsUpdate = true;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

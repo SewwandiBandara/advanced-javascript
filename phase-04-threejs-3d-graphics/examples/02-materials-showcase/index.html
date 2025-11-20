@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Three.js Materials Showcase</title>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: Arial, sans-serif; }
+    canvas { display: block; }
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      color: white;
+      background: rgba(0,0,0,0.7);
+      padding: 15px;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+    #info h3 { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <div id="info">
+    <h3>Materials Showcase</h3>
+    <p>Click spheres to change material</p>
+    <div id="currentMaterial"></div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Scene setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x222222);
+
+    const camera = new THREE.PerspectiveCamera(
+      75,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      1000
+    );
+    camera.position.set(0, 5, 15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    scene.add(ambientLight);
+
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    directionalLight.position.set(5, 10, 5);
+    directionalLight.castShadow = true;
+    scene.add(directionalLight);
+
+    // Point light for highlights
+    const pointLight = new THREE.PointLight(0xff00ff, 1, 100);
+    pointLight.position.set(-5, 5, 5);
+    scene.add(pointLight);
+
+    // Materials array
+    const materials = [
+      {
+        name: 'MeshBasicMaterial',
+        material: new THREE.MeshBasicMaterial({ color: 0x00ff00 }),
+        description: 'No lighting, flat color'
+      },
+      {
+        name: 'MeshLambertMaterial',
+        material: new THREE.MeshLambertMaterial({ color: 0x0080ff }),
+        description: 'Matte finish, diffuse lighting only'
+      },
+      {
+        name: 'MeshPhongMaterial',
+        material: new THREE.MeshPhongMaterial({
+          color: 0xff4444,
+          shininess: 100
+        }),
+        description: 'Shiny finish with specular highlights'
+      },
+      {
+        name: 'MeshStandardMaterial',
+        material: new THREE.MeshStandardMaterial({
+          color: 0xccaa00,
+          metalness: 0.5,
+          roughness: 0.3
+        }),
+        description: 'PBR material - physically based'
+      },
+      {
+        name: 'MeshPhysicalMaterial',
+        material: new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          metalness: 0.9,
+          roughness: 0.1,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.1
+        }),
+        description: 'Advanced PBR with clearcoat'
+      },
+      {
+        name: 'MeshToonMaterial',
+        material: new THREE.MeshToonMaterial({ color: 0xff6b9d }),
+        description: 'Cartoon/cel-shaded look'
+      },
+      {
+        name: 'MeshNormalMaterial',
+        material: new THREE.MeshNormalMaterial(),
+        description: 'Visualizes surface normals (RGB)'
+      },
+      {
+        name: 'MeshDepthMaterial',
+        material: new THREE.MeshDepthMaterial(),
+        description: 'Visualizes depth from camera'
+      }
+    ];
+
+    // Create spheres in a grid
+    const geometry = new THREE.SphereGeometry(1, 32, 32);
+    const spheres = [];
+    let currentIndex = 0;
+
+    const cols = 4;
+    const rows = Math.ceil(materials.length / cols);
+    const spacing = 3;
+
+    materials.forEach((mat, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+
+      const mesh = new THREE.Mesh(geometry, mat.material);
+      mesh.position.set(
+        (col - cols / 2) * spacing + spacing / 2,
+        2,
+        (row - rows / 2) * spacing + spacing / 2
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = { index, ...mat };
+
+      scene.add(mesh);
+      spheres.push(mesh);
+
+      // Add label
+      const labelDiv = document.createElement('div');
+      labelDiv.className = 'label';
+      labelDiv.textContent = mat.name;
+      labelDiv.style.position = 'absolute';
+      labelDiv.style.color = 'white';
+      labelDiv.style.fontSize = '12px';
+    });
+
+    // Ground plane
+    const planeGeometry = new THREE.PlaneGeometry(20, 20);
+    const planeMaterial = new THREE.MeshStandardMaterial({
+      color: 0x333333,
+      roughness: 0.8
+    });
+    const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+    plane.rotation.x = -Math.PI / 2;
+    plane.receiveShadow = true;
+    scene.add(plane);
+
+    // Raycaster for interaction
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    window.addEventListener('click', (event) => {
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(spheres);
+
+      if (intersects.length > 0) {
+        const selected = intersects[0].object;
+        const info = selected.userData;
+
+        document.getElementById('currentMaterial').innerHTML = `
+          <strong>${info.name}</strong><br>
+          ${info.description}
+        `;
+      }
+    });
+
+    // Animation
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Rotate spheres
+      spheres.forEach((sphere, index) => {
+        sphere.rotation.y += 0.01;
+        sphere.rotation.x = Math.sin(Date.now() * 0.001 + index) * 0.1;
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

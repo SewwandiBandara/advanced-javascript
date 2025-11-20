@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebGL Fractal Explorer</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+      background: #000;
+    }
+
+    canvas {
+      display: block;
+      cursor: crosshair;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 300px;
+    }
+
+    #controls h2 {
+      margin-bottom: 15px;
+      font-size: 18px;
+    }
+
+    .control-group {
+      margin-bottom: 15px;
+    }
+
+    .control-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+
+    button {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+
+    button.active {
+      background: #2196F3;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    .value-display {
+      display: inline-block;
+      float: right;
+      color: #4CAF50;
+    }
+
+    .info {
+      margin-top: 10px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <div id="controls">
+    <h2>Fractal Explorer</h2>
+
+    <div class="control-group">
+      <button id="btn-mandelbrot" class="active">Mandelbrot Set</button>
+      <button id="btn-julia">Julia Set</button>
+      <button id="btn-burning-ship">Burning Ship</button>
+    </div>
+
+    <div class="control-group">
+      <label>
+        Max Iterations: <span id="iterations-value" class="value-display">100</span>
+      </label>
+      <input type="range" id="iterations" min="10" max="500" step="10" value="100">
+    </div>
+
+    <div class="control-group">
+      <label>
+        Zoom: <span id="zoom-value" class="value-display">1.0x</span>
+      </label>
+      <input type="range" id="zoom" min="0" max="10" step="0.1" value="0">
+    </div>
+
+    <div class="control-group">
+      <button id="reset">Reset View</button>
+      <button id="toggle-color">Toggle Color Scheme</button>
+    </div>
+
+    <div class="info">
+      <strong>Controls:</strong><br>
+      - Click to zoom in<br>
+      - Shift+Click to zoom out<br>
+      - Drag to pan
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const gl = canvas.getContext('webgl2');
+
+    if (!gl) {
+      alert('WebGL 2 not supported');
+      throw new Error('WebGL 2 not supported');
+    }
+
+    // Resize canvas
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Vertex shader
+    const vertexShaderSource = `#version 300 es
+      in vec2 a_position;
+      out vec2 v_uv;
+
+      void main() {
+        v_uv = a_position;
+        gl_Position = vec4(a_position, 0.0, 1.0);
+      }
+    `;
+
+    // Fragment shader
+    const fragmentShaderSource = `#version 300 es
+      precision highp float;
+
+      uniform vec2 u_resolution;
+      uniform vec2 u_center;
+      uniform float u_zoom;
+      uniform int u_maxIterations;
+      uniform int u_fractalType;
+      uniform int u_colorScheme;
+      uniform vec2 u_juliaC;
+
+      in vec2 v_uv;
+      out vec4 fragColor;
+
+      vec3 palette(float t) {
+        if (u_colorScheme == 0) {
+          // Blue-Purple-Gold
+          vec3 a = vec3(0.5, 0.5, 0.5);
+          vec3 b = vec3(0.5, 0.5, 0.5);
+          vec3 c = vec3(1.0, 1.0, 1.0);
+          vec3 d = vec3(0.0, 0.10, 0.20);
+          return a + b * cos(6.28318 * (c * t + d));
+        } else if (u_colorScheme == 1) {
+          // Fire
+          vec3 a = vec3(0.5, 0.5, 0.5);
+          vec3 b = vec3(0.5, 0.5, 0.5);
+          vec3 c = vec3(1.0, 1.0, 0.5);
+          vec3 d = vec3(0.8, 0.90, 0.30);
+          return a + b * cos(6.28318 * (c * t + d));
+        } else {
+          // Grayscale
+          return vec3(t);
+        }
+      }
+
+      int mandelbrot(vec2 c) {
+        vec2 z = vec2(0.0);
+        int iterations = 0;
+
+        for (int i = 0; i < 1000; i++) {
+          if (i >= u_maxIterations) break;
+
+          // z = z^2 + c
+          z = vec2(
+            z.x * z.x - z.y * z.y + c.x,
+            2.0 * z.x * z.y + c.y
+          );
+
+          if (dot(z, z) > 4.0) {
+            return iterations;
+          }
+
+          iterations++;
+        }
+
+        return u_maxIterations;
+      }
+
+      int julia(vec2 z) {
+        vec2 c = u_juliaC;
+        int iterations = 0;
+
+        for (int i = 0; i < 1000; i++) {
+          if (i >= u_maxIterations) break;
+
+          // z = z^2 + c
+          z = vec2(
+            z.x * z.x - z.y * z.y + c.x,
+            2.0 * z.x * z.y + c.y
+          );
+
+          if (dot(z, z) > 4.0) {
+            return iterations;
+          }
+
+          iterations++;
+        }
+
+        return u_maxIterations;
+      }
+
+      int burningShip(vec2 c) {
+        vec2 z = vec2(0.0);
+        int iterations = 0;
+
+        for (int i = 0; i < 1000; i++) {
+          if (i >= u_maxIterations) break;
+
+          // z = (|Re(z)| + i|Im(z)|)^2 + c
+          z = abs(z);
+          z = vec2(
+            z.x * z.x - z.y * z.y + c.x,
+            2.0 * z.x * z.y + c.y
+          );
+
+          if (dot(z, z) > 4.0) {
+            return iterations;
+          }
+
+          iterations++;
+        }
+
+        return u_maxIterations;
+      }
+
+      void main() {
+        // Convert screen coordinates to complex plane
+        vec2 uv = v_uv;
+        float aspect = u_resolution.x / u_resolution.y;
+
+        vec2 c = u_center + (uv * vec2(aspect, 1.0)) / u_zoom;
+
+        int iterations = 0;
+
+        if (u_fractalType == 0) {
+          iterations = mandelbrot(c);
+        } else if (u_fractalType == 1) {
+          iterations = julia(c);
+        } else if (u_fractalType == 2) {
+          iterations = burningShip(c);
+        }
+
+        if (iterations == u_maxIterations) {
+          fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        } else {
+          float t = float(iterations) / float(u_maxIterations);
+
+          // Smooth coloring
+          t = sqrt(t);
+
+          vec3 color = palette(t);
+          fragColor = vec4(color, 1.0);
+        }
+      }
+    `;
+
+    // Compile shader
+    function createShader(gl, type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+      }
+
+      return shader;
+    }
+
+    // Create program
+    const vertexShader = createShader(gl, gl.VERTEX_SHADER, vertexShaderSource);
+    const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, fragmentShaderSource);
+
+    const program = gl.createProgram();
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error(gl.getProgramInfoLog(program));
+    }
+
+    // Set up geometry
+    const positions = new Float32Array([
+      -1, -1,
+       1, -1,
+      -1,  1,
+       1,  1
+    ]);
+
+    const positionBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const positionLoc = gl.getAttribLocation(program, 'a_position');
+    gl.enableVertexAttribArray(positionLoc);
+    gl.vertexAttribPointer(positionLoc, 2, gl.FLOAT, false, 0, 0);
+
+    // Get uniform locations
+    const uniforms = {
+      resolution: gl.getUniformLocation(program, 'u_resolution'),
+      center: gl.getUniformLocation(program, 'u_center'),
+      zoom: gl.getUniformLocation(program, 'u_zoom'),
+      maxIterations: gl.getUniformLocation(program, 'u_maxIterations'),
+      fractalType: gl.getUniformLocation(program, 'u_fractalType'),
+      colorScheme: gl.getUniformLocation(program, 'u_colorScheme'),
+      juliaC: gl.getUniformLocation(program, 'u_juliaC')
+    };
+
+    // Parameters
+    let center = { x: -0.5, y: 0.0 };
+    let zoom = 1.0;
+    let maxIterations = 100;
+    let fractalType = 0; // 0: Mandelbrot, 1: Julia, 2: Burning Ship
+    let colorScheme = 0;
+    let juliaC = { x: -0.7, y: 0.27015 };
+
+    // Default views for each fractal
+    const defaultViews = {
+      mandelbrot: { center: { x: -0.5, y: 0.0 }, zoom: 1.0 },
+      julia: { center: { x: 0.0, y: 0.0 }, zoom: 1.5 },
+      burningShip: { center: { x: -0.5, y: -0.5 }, zoom: 0.7 }
+    };
+
+    function resetView() {
+      if (fractalType === 0) {
+        center = { ...defaultViews.mandelbrot.center };
+        zoom = defaultViews.mandelbrot.zoom;
+      } else if (fractalType === 1) {
+        center = { ...defaultViews.julia.center };
+        zoom = defaultViews.julia.zoom;
+      } else {
+        center = { ...defaultViews.burningShip.center };
+        zoom = defaultViews.burningShip.zoom;
+      }
+      document.getElementById('zoom').value = Math.log2(zoom);
+      document.getElementById('zoom-value').textContent = zoom.toFixed(1) + 'x';
+      render();
+    }
+
+    // Mouse interaction
+    let isDragging = false;
+    let lastMousePos = { x: 0, y: 0 };
+
+    canvas.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      lastMousePos = { x: e.clientX, y: e.clientY };
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (isDragging) {
+        const dx = (e.clientX - lastMousePos.x) / canvas.width;
+        const dy = (e.clientY - lastMousePos.y) / canvas.height;
+
+        const aspect = canvas.width / canvas.height;
+        center.x -= dx * aspect * 2 / zoom;
+        center.y += dy * 2 / zoom;
+
+        lastMousePos = { x: e.clientX, y: e.clientY };
+        render();
+      }
+    });
+
+    canvas.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (isDragging) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      const aspect = canvas.width / canvas.height;
+      const clickX = center.x + x * aspect / zoom;
+      const clickY = center.y + y / zoom;
+
+      // Zoom in/out
+      if (e.shiftKey) {
+        zoom *= 0.5;
+      } else {
+        zoom *= 2.0;
+      }
+
+      // Center on click point
+      center.x = clickX;
+      center.y = clickY;
+
+      document.getElementById('zoom').value = Math.log2(zoom);
+      document.getElementById('zoom-value').textContent = zoom.toFixed(1) + 'x';
+
+      render();
+    });
+
+    // UI Controls
+    const buttons = {
+      mandelbrot: document.getElementById('btn-mandelbrot'),
+      julia: document.getElementById('btn-julia'),
+      burningShip: document.getElementById('btn-burning-ship')
+    };
+
+    buttons.mandelbrot.addEventListener('click', () => {
+      Object.values(buttons).forEach(btn => btn.classList.remove('active'));
+      buttons.mandelbrot.classList.add('active');
+      fractalType = 0;
+      resetView();
+    });
+
+    buttons.julia.addEventListener('click', () => {
+      Object.values(buttons).forEach(btn => btn.classList.remove('active'));
+      buttons.julia.classList.add('active');
+      fractalType = 1;
+      resetView();
+    });
+
+    buttons.burningShip.addEventListener('click', () => {
+      Object.values(buttons).forEach(btn => btn.classList.remove('active'));
+      buttons.burningShip.classList.add('active');
+      fractalType = 2;
+      resetView();
+    });
+
+    // Sliders
+    document.getElementById('iterations').addEventListener('input', (e) => {
+      maxIterations = parseInt(e.target.value);
+      document.getElementById('iterations-value').textContent = maxIterations;
+      render();
+    });
+
+    document.getElementById('zoom').addEventListener('input', (e) => {
+      zoom = Math.pow(2, parseFloat(e.target.value));
+      document.getElementById('zoom-value').textContent = zoom.toFixed(1) + 'x';
+      render();
+    });
+
+    document.getElementById('reset').addEventListener('click', resetView);
+
+    document.getElementById('toggle-color').addEventListener('click', () => {
+      colorScheme = (colorScheme + 1) % 3;
+      render();
+    });
+
+    // Render function
+    function render() {
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+
+      gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
+      gl.uniform2f(uniforms.center, center.x, center.y);
+      gl.uniform1f(uniforms.zoom, zoom);
+      gl.uniform1i(uniforms.maxIterations, maxIterations);
+      gl.uniform1i(uniforms.fractalType, fractalType);
+      gl.uniform1i(uniforms.colorScheme, colorScheme);
+      gl.uniform2f(uniforms.juliaC, juliaC.x, juliaC.y);
+
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Three.js 3D Model Viewer</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 300px;
+    }
+
+    #controls h2 {
+      margin-bottom: 15px;
+      font-size: 18px;
+    }
+
+    .control-group {
+      margin-bottom: 15px;
+    }
+
+    .control-group h3 {
+      font-size: 14px;
+      margin-bottom: 8px;
+      color: #4CAF50;
+    }
+
+    .control-group label {
+      display: flex;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 13px;
+    }
+
+    input[type="checkbox"] {
+      margin-right: 8px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    .value-display {
+      margin-left: auto;
+      color: #4CAF50;
+    }
+
+    button {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+
+    button.active {
+      background: #2196F3;
+    }
+
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 20px 40px;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    #loading.hidden {
+      display: none;
+    }
+
+    .progress-bar {
+      width: 200px;
+      height: 4px;
+      background: #333;
+      border-radius: 2px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #4CAF50;
+      width: 0%;
+      transition: width 0.3s;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="loading">
+    <div>Loading Model...</div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress"></div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <h2>3D Model Viewer</h2>
+
+    <div class="control-group">
+      <h3>Load Model</h3>
+      <button id="btn-helmet" class="active">Damaged Helmet</button>
+      <button id="btn-duck">Duck</button>
+      <button id="btn-avocado">Avocado</button>
+    </div>
+
+    <div class="control-group">
+      <h3>Display</h3>
+      <label>
+        <input type="checkbox" id="wireframe">
+        Wireframe
+      </label>
+      <label>
+        <input type="checkbox" id="show-grid" checked>
+        Show Grid
+      </label>
+      <label>
+        <input type="checkbox" id="auto-rotate" checked>
+        Auto Rotate
+      </label>
+    </div>
+
+    <div class="control-group">
+      <h3>Lighting</h3>
+      <label>
+        Intensity: <span class="value-display" id="light-value">1.0</span>
+      </label>
+      <input type="range" id="light-intensity" min="0" max="3" step="0.1" value="1">
+    </div>
+
+    <div class="control-group">
+      <h3>Environment</h3>
+      <label>
+        <input type="checkbox" id="use-env-map" checked>
+        Environment Map
+      </label>
+    </div>
+
+    <div class="control-group">
+      <button id="reset-camera">Reset Camera</button>
+      <button id="center-model">Center Model</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+    // Scene setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x222222);
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(
+      75,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      1000
+    );
+    camera.position.set(3, 2, 5);
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    // Controls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 1;
+    controls.maxDistance = 50;
+
+    // Grid
+    const gridHelper = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
+    scene.add(gridHelper);
+
+    // Axes helper
+    const axesHelper = new THREE.AxesHelper(5);
+    scene.add(axesHelper);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+    scene.add(ambientLight);
+
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+    directionalLight.position.set(5, 10, 5);
+    directionalLight.castShadow = true;
+    directionalLight.shadow.mapSize.width = 2048;
+    directionalLight.shadow.mapSize.height = 2048;
+    scene.add(directionalLight);
+
+    const hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.5);
+    scene.add(hemisphereLight);
+
+    // Model container
+    let currentModel = null;
+    let currentModelUrl = null;
+    let autoRotate = true;
+
+    // GLTF Loader
+    const gltfLoader = new GLTFLoader();
+
+    // Available models (using Three.js example models)
+    const models = {
+      helmet: 'https://threejs.org/examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf',
+      duck: 'https://threejs.org/examples/models/gltf/Duck/glTF/Duck.gltf',
+      avocado: 'https://threejs.org/examples/models/gltf/Avocado/glTF/Avocado.gltf'
+    };
+
+    // Environment map
+    const rgbeLoader = new RGBELoader();
+    let envMap = null;
+    let useEnvMap = true;
+
+    // Load environment map
+    rgbeLoader.load(
+      'https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr',
+      (texture) => {
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        envMap = texture;
+        if (useEnvMap) {
+          scene.environment = envMap;
+        }
+      }
+    );
+
+    function showLoading(show) {
+      const loadingEl = document.getElementById('loading');
+      if (show) {
+        loadingEl.classList.remove('hidden');
+      } else {
+        loadingEl.classList.add('hidden');
+      }
+    }
+
+    function updateProgress(progress) {
+      document.getElementById('progress').style.width = progress + '%';
+    }
+
+    function loadModel(url) {
+      // Don't reload same model
+      if (currentModelUrl === url) return;
+
+      showLoading(true);
+      updateProgress(0);
+
+      // Remove current model
+      if (currentModel) {
+        scene.remove(currentModel);
+        currentModel.traverse((child) => {
+          if (child.isMesh) {
+            child.geometry.dispose();
+            if (Array.isArray(child.material)) {
+              child.material.forEach(material => material.dispose());
+            } else {
+              child.material.dispose();
+            }
+          }
+        });
+      }
+
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          currentModel = gltf.scene;
+          currentModelUrl = url;
+
+          // Center model
+          const box = new THREE.Box3().setFromObject(currentModel);
+          const center = box.getCenter(new THREE.Vector3());
+          currentModel.position.sub(center);
+
+          // Scale model to fit
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z);
+          const scale = 2 / maxDim;
+          currentModel.scale.multiplyScalar(scale);
+
+          // Enable shadows
+          currentModel.traverse((child) => {
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+            }
+          });
+
+          scene.add(currentModel);
+          showLoading(false);
+        },
+        (xhr) => {
+          const progress = (xhr.loaded / xhr.total) * 100;
+          updateProgress(progress);
+        },
+        (error) => {
+          console.error('Error loading model:', error);
+          showLoading(false);
+          alert('Failed to load model. Please try another one.');
+        }
+      );
+    }
+
+    // Load initial model
+    loadModel(models.helmet);
+
+    // UI Controls
+    const buttons = {
+      helmet: document.getElementById('btn-helmet'),
+      duck: document.getElementById('btn-duck'),
+      avocado: document.getElementById('btn-avocado')
+    };
+
+    Object.entries(buttons).forEach(([name, button]) => {
+      button.addEventListener('click', () => {
+        Object.values(buttons).forEach(btn => btn.classList.remove('active'));
+        button.classList.add('active');
+        loadModel(models[name]);
+      });
+    });
+
+    // Wireframe toggle
+    document.getElementById('wireframe').addEventListener('change', (e) => {
+      if (currentModel) {
+        currentModel.traverse((child) => {
+          if (child.isMesh) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach(material => {
+                material.wireframe = e.target.checked;
+              });
+            } else {
+              child.material.wireframe = e.target.checked;
+            }
+          }
+        });
+      }
+    });
+
+    // Grid toggle
+    document.getElementById('show-grid').addEventListener('change', (e) => {
+      gridHelper.visible = e.target.checked;
+      axesHelper.visible = e.target.checked;
+    });
+
+    // Auto-rotate toggle
+    document.getElementById('auto-rotate').addEventListener('change', (e) => {
+      autoRotate = e.target.checked;
+    });
+
+    // Light intensity
+    const lightSlider = document.getElementById('light-intensity');
+    const lightValue = document.getElementById('light-value');
+
+    lightSlider.addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      lightValue.textContent = value.toFixed(1);
+      directionalLight.intensity = value;
+      hemisphereLight.intensity = value * 0.5;
+    });
+
+    // Environment map toggle
+    document.getElementById('use-env-map').addEventListener('change', (e) => {
+      useEnvMap = e.target.checked;
+      scene.environment = useEnvMap ? envMap : null;
+    });
+
+    // Reset camera
+    document.getElementById('reset-camera').addEventListener('click', () => {
+      camera.position.set(3, 2, 5);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+    // Center model
+    document.getElementById('center-model').addEventListener('click', () => {
+      if (currentModel) {
+        const box = new THREE.Box3().setFromObject(currentModel);
+        const center = box.getCenter(new THREE.Vector3());
+        controls.target.copy(center);
+        controls.update();
+      }
+    });
+
+    // Animation
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (currentModel && autoRotate) {
+        currentModel.rotation.y += 0.005;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

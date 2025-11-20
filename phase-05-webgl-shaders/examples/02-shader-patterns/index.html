@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GLSL Shader Patterns</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(0,0,0,0.8);
+      color: white;
+      padding: 15px;
+      border-radius: 5px;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      margin: 5px 0;
+      cursor: pointer;
+      border-radius: 3px;
+      width: 100%;
+      text-align: left;
+    }
+    button:hover { background: #45a049; }
+    button.active { background: #2196F3; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="controls">
+    <h3 style="margin-top: 0;">Shader Patterns</h3>
+    <button onclick="setPattern(0)" class="active" id="btn0">Checkerboard</button>
+    <button onclick="setPattern(1)" id="btn1">Circles</button>
+    <button onclick="setPattern(2)" id="btn2">Waves</button>
+    <button onclick="setPattern(3)" id="btn3">Voronoi</button>
+    <button onclick="setPattern(4)" id="btn4">Truchet Tiles</button>
+    <button onclick="setPattern(5)" id="btn5">Plasma</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const gl = canvas.getContext('webgl2');
+
+    if (!gl) {
+      alert('WebGL 2 not supported');
+    }
+
+    // Resize canvas
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Vertex shader (simple passthrough)
+    const vertexShaderSource = `#version 300 es
+      in vec2 a_position;
+      out vec2 v_uv;
+
+      void main() {
+        v_uv = a_position * 0.5 + 0.5;
+        gl_Position = vec4(a_position, 0.0, 1.0);
+      }
+    `;
+
+    // Fragment shader with multiple patterns
+    const fragmentShaderSource = `#version 300 es
+      precision highp float;
+
+      in vec2 v_uv;
+      out vec4 fragColor;
+
+      uniform float u_time;
+      uniform vec2 u_resolution;
+      uniform int u_pattern;
+
+      #define PI 3.14159265359
+
+      // Pattern 0: Checkerboard
+      vec3 checkerboard(vec2 uv) {
+        vec2 pos = floor(uv * 10.0);
+        float pattern = mod(pos.x + pos.y, 2.0);
+        return vec3(pattern);
+      }
+
+      // Pattern 1: Circles
+      vec3 circles(vec2 uv) {
+        vec2 pos = uv * 10.0;
+        vec2 cell = fract(pos) - 0.5;
+        float dist = length(cell);
+        float circle = smoothstep(0.5, 0.45, dist);
+        return vec3(circle);
+      }
+
+      // Pattern 2: Waves
+      vec3 waves(vec2 uv) {
+        float wave = sin(uv.x * 10.0 + u_time) * 0.5 + 0.5;
+        wave *= sin(uv.y * 10.0 + u_time * 0.5) * 0.5 + 0.5;
+        return vec3(wave);
+      }
+
+      // Pattern 3: Voronoi
+      vec2 random2(vec2 p) {
+        return fract(sin(vec2(dot(p, vec2(127.1, 311.7)),
+                     dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+      }
+
+      vec3 voronoi(vec2 uv) {
+        vec2 st = uv * 5.0;
+        vec2 i_st = floor(st);
+        vec2 f_st = fract(st);
+
+        float minDist = 1.0;
+
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 neighbor = vec2(float(x), float(y));
+            vec2 point = random2(i_st + neighbor);
+            point = 0.5 + 0.5 * sin(u_time + 6.2831 * point);
+
+            vec2 diff = neighbor + point - f_st;
+            float dist = length(diff);
+
+            minDist = min(minDist, dist);
+          }
+        }
+
+        return vec3(minDist);
+      }
+
+      // Pattern 4: Truchet Tiles
+      vec3 truchet(vec2 uv) {
+        vec2 st = uv * 10.0;
+        vec2 ipos = floor(st);
+        vec2 fpos = fract(st);
+
+        float index = random2(ipos).x;
+
+        if (index > 0.5) {
+          fpos = 1.0 - fpos;
+        }
+
+        float dist1 = distance(fpos, vec2(0.0));
+        float dist2 = distance(fpos, vec2(1.0));
+
+        float pattern = step(0.5, min(dist1, dist2));
+
+        return vec3(pattern);
+      }
+
+      // Pattern 5: Plasma
+      vec3 plasma(vec2 uv) {
+        vec2 p = (uv - 0.5) * 8.0;
+
+        float value = 0.0;
+        value += sin(p.x * 2.0 + u_time);
+        value += sin(p.y * 3.0 + u_time * 0.5);
+        value += sin((p.x + p.y) * 1.5 + u_time * 0.3);
+        value += sin(length(p) * 2.0 + u_time * 0.7);
+
+        value = value * 0.25 + 0.5;
+
+        vec3 color = 0.5 + 0.5 * cos(u_time + value * 2.0 * PI + vec3(0.0, 2.0, 4.0));
+        return color;
+      }
+
+      void main() {
+        vec2 uv = v_uv;
+        vec3 color;
+
+        if (u_pattern == 0) {
+          color = checkerboard(uv);
+        } else if (u_pattern == 1) {
+          color = circles(uv);
+        } else if (u_pattern == 2) {
+          color = waves(uv);
+        } else if (u_pattern == 3) {
+          color = voronoi(uv);
+        } else if (u_pattern == 4) {
+          color = truchet(uv);
+        } else if (u_pattern == 5) {
+          color = plasma(uv);
+        }
+
+        fragColor = vec4(color, 1.0);
+      }
+    `;
+
+    // Compile shader
+    function compileShader(source, type) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+      }
+
+      return shader;
+    }
+
+    // Create program
+    const vertexShader = compileShader(vertexShaderSource, gl.VERTEX_SHADER);
+    const fragmentShader = compileShader(fragmentShaderSource, gl.FRAGMENT_SHADER);
+
+    const program = gl.createProgram();
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error(gl.getProgramInfoLog(program));
+    }
+
+    // Create quad
+    const positions = new Float32Array([
+      -1, -1,
+       1, -1,
+      -1,  1,
+       1,  1
+    ]);
+
+    const positionBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+
+    // Setup VAO
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const positionLocation = gl.getAttribLocation(program, 'a_position');
+    gl.enableVertexAttribArray(positionLocation);
+    gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+    // Get uniform locations
+    const timeLocation = gl.getUniformLocation(program, 'u_time');
+    const resolutionLocation = gl.getUniformLocation(program, 'u_resolution');
+    const patternLocation = gl.getUniformLocation(program, 'u_pattern');
+
+    // Pattern control
+    let currentPattern = 0;
+
+    window.setPattern = function(index) {
+      currentPattern = index;
+
+      // Update button states
+      document.querySelectorAll('button').forEach((btn, i) => {
+        btn.classList.toggle('active', i === index);
+      });
+    };
+
+    // Render loop
+    function render(time) {
+      time *= 0.001; // Convert to seconds
+
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+
+      gl.uniform1f(timeLocation, time);
+      gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
+      gl.uniform1i(patternLocation, currentPattern);
+
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
