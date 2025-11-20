@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebGL Post-Processing Effects</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; overflow: hidden; background: #000; }
+    canvas { display: block; }
+    #controls {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(0, 0, 0, 0.8); color: white;
+      padding: 20px; border-radius: 8px; max-width: 280px;
+    }
+    #controls h2 { margin-bottom: 15px; font-size: 18px; }
+    .control-group { margin-bottom: 12px; }
+    .control-group label { display: flex; align-items: center; margin-bottom: 5px; font-size: 13px; }
+    input[type="checkbox"] { margin-right: 8px; }
+    input[type="range"] { width: 100%; }
+    .value-display { margin-left: auto; color: #4CAF50; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="controls">
+    <h2>Post-Processing</h2>
+    <div class="control-group">
+      <label><input type="checkbox" id="blur" checked> Blur <span class="value-display" id="blur-val">5</span></label>
+      <input type="range" id="blur-amount" min="0" max="10" value="5">
+    </div>
+    <div class="control-group">
+      <label><input type="checkbox" id="bloom"> Bloom <span class="value-display" id="bloom-val">0.8</span></label>
+      <input type="range" id="bloom-amount" min="0" max="2" step="0.1" value="0.8">
+    </div>
+    <div class="control-group">
+      <label><input type="checkbox" id="vignette" checked> Vignette <span class="value-display" id="vignette-val">0.5</span></label>
+      <input type="range" id="vignette-amount" min="0" max="1" step="0.05" value="0.5">
+    </div>
+    <div class="control-group">
+      <label><input type="checkbox" id="chromatic"> Chromatic Aberration <span class="value-display" id="chromatic-val">0.01</span></label>
+      <input type="range" id="chromatic-amount" min="0" max="0.05" step="0.001" value="0.01">
+    </div>
+    <div class="control-group">
+      <label><input type="checkbox" id="sharpen"> Sharpen</label>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const gl = canvas.getContext('webgl2');
+    if (!gl) throw new Error('WebGL 2 not supported');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const vsSource = `#version 300 es
+      in vec2 a_position;
+      out vec2 v_uv;
+      void main() {
+        v_uv = a_position * 0.5 + 0.5;
+        gl_Position = vec4(a_position, 0.0, 1.0);
+      }`;
+
+    const sceneFS = `#version 300 es
+      precision highp float;
+      uniform float u_time;
+      uniform vec2 u_resolution;
+      in vec2 v_uv;
+      out vec4 fragColor;
+
+      void main() {
+        vec2 uv = v_uv;
+        vec2 p = (uv - 0.5) * 2.0;
+        p.x *= u_resolution.x / u_resolution.y;
+
+        vec3 color = vec3(0.0);
+        for (float i = 0.0; i < 3.0; i++) {
+          float t = u_time * 0.5 + i * 2.0;
+          vec2 pos = vec2(sin(t), cos(t * 1.3)) * 0.3;
+          float d = length(p - pos);
+          float glow = 0.02 / d;
+          color += vec3(0.5 + 0.5 * sin(i), 0.3, 0.8 - i * 0.2) * glow;
+        }
+        fragColor = vec4(color, 1.0);
+      }`;
+
+    const postFS = `#version 300 es
+      precision highp float;
+      uniform sampler2D u_texture;
+      uniform vec2 u_resolution;
+      uniform bool u_blur, u_bloom, u_vignette, u_chromatic, u_sharpen;
+      uniform float u_blurAmount, u_bloomAmount, u_vignetteAmount, u_chromaticAmount;
+      in vec2 v_uv;
+      out vec4 fragColor;
+
+      vec4 blur9(sampler2D tex, vec2 uv, vec2 resolution, float amount) {
+        vec4 color = vec4(0.0);
+        vec2 off = amount / resolution;
+        color += texture(tex, uv + vec2(-off.x, -off.y)) * 0.05;
+        color += texture(tex, uv + vec2(0.0, -off.y)) * 0.09;
+        color += texture(tex, uv + vec2(off.x, -off.y)) * 0.05;
+        color += texture(tex, uv + vec2(-off.x, 0.0)) * 0.09;
+        color += texture(tex, uv) * 0.44;
+        color += texture(tex, uv + vec2(off.x, 0.0)) * 0.09;
+        color += texture(tex, uv + vec2(-off.x, off.y)) * 0.05;
+        color += texture(tex, uv + vec2(0.0, off.y)) * 0.09;
+        color += texture(tex, uv + vec2(off.x, off.y)) * 0.05;
+        return color;
+      }
+
+      void main() {
+        vec2 uv = v_uv;
+        vec4 color = texture(u_texture, uv);
+
+        if (u_blur) {
+          color = blur9(u_texture, uv, u_resolution, u_blurAmount);
+        }
+
+        if (u_chromatic) {
+          vec2 offset = (uv - 0.5) * u_chromaticAmount;
+          color.r = texture(u_texture, uv + offset).r;
+          color.b = texture(u_texture, uv - offset).b;
+        }
+
+        if (u_bloom) {
+          vec4 blurred = blur9(u_texture, uv, u_resolution, 5.0);
+          color += blurred * u_bloomAmount;
+        }
+
+        if (u_sharpen) {
+          vec2 texelSize = 1.0 / u_resolution;
+          vec4 up = texture(u_texture, uv + vec2(0.0, texelSize.y));
+          vec4 down = texture(u_texture, uv - vec2(0.0, texelSize.y));
+          vec4 left = texture(u_texture, uv - vec2(texelSize.x, 0.0));
+          vec4 right = texture(u_texture, uv + vec2(texelSize.x, 0.0));
+          color = color * 5.0 - (up + down + left + right);
+        }
+
+        if (u_vignette) {
+          float dist = distance(uv, vec2(0.5));
+          float vignette = smoothstep(0.8, 0.3, dist);
+          color.rgb *= mix(1.0, vignette, u_vignetteAmount);
+        }
+
+        fragColor = color;
+      }`;
+
+    function createShader(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    }
+
+    function createProgram(vs, fs) {
+      const program = gl.createProgram();
+      gl.attachShader(program, createShader(gl.VERTEX_SHADER, vs));
+      gl.attachShader(program, createShader(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error(gl.getProgramInfoLog(program));
+        return null;
+      }
+      return program;
+    }
+
+    const sceneProgram = createProgram(vsSource, sceneFS);
+    const postProgram = createProgram(vsSource, postFS);
+
+    const positions = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    const fbo = gl.createFramebuffer();
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    let settings = {
+      blur: true, blurAmount: 5,
+      bloom: false, bloomAmount: 0.8,
+      vignette: true, vignetteAmount: 0.5,
+      chromatic: false, chromaticAmount: 0.01,
+      sharpen: false
+    };
+
+    ['blur', 'bloom', 'vignette', 'chromatic', 'sharpen'].forEach(id => {
+      document.getElementById(id).addEventListener('change', e => settings[id] = e.target.checked);
+    });
+
+    ['blur', 'bloom', 'vignette', 'chromatic'].forEach(id => {
+      const slider = document.getElementById(id + '-amount');
+      slider.addEventListener('input', e => {
+        settings[id + 'Amount'] = parseFloat(e.target.value);
+        document.getElementById(id + '-val').textContent = e.target.value;
+      });
+    });
+
+    function render(time) {
+      time *= 0.001;
+
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+
+      gl.useProgram(sceneProgram);
+      gl.uniform1f(gl.getUniformLocation(sceneProgram, 'u_time'), time);
+      gl.uniform2f(gl.getUniformLocation(sceneProgram, 'u_resolution'), canvas.width, canvas.height);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(postProgram);
+      gl.uniform1i(gl.getUniformLocation(postProgram, 'u_texture'), 0);
+      gl.uniform2f(gl.getUniformLocation(postProgram, 'u_resolution'), canvas.width, canvas.height);
+      gl.uniform1i(gl.getUniformLocation(postProgram, 'u_blur'), settings.blur);
+      gl.uniform1i(gl.getUniformLocation(postProgram, 'u_bloom'), settings.bloom);
+      gl.uniform1i(gl.getUniformLocation(postProgram, 'u_vignette'), settings.vignette);
+      gl.uniform1i(gl.getUniformLocation(postProgram, 'u_chromatic'), settings.chromatic);
+      gl.uniform1i(gl.getUniformLocation(postProgram, 'u_sharpen'), settings.sharpen);
+      gl.uniform1f(gl.getUniformLocation(postProgram, 'u_blurAmount'), settings.blurAmount);
+      gl.uniform1f(gl.getUniformLocation(postProgram, 'u_bloomAmount'), settings.bloomAmount);
+      gl.uniform1f(gl.getUniformLocation(postProgram, 'u_vignetteAmount'), settings.vignetteAmount);
+      gl.uniform1f(gl.getUniformLocation(postProgram, 'u_chromaticAmount'), settings.chromaticAmount);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

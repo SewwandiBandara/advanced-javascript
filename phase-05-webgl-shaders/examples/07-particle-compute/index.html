@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebGL Compute Shader Particles</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; overflow: hidden; background: #000; }
+    canvas { display: block; }
+    #controls {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(0, 0, 0, 0.8); color: white;
+      padding: 15px; border-radius: 8px; max-width: 250px;
+    }
+    #controls h2 { margin-bottom: 10px; font-size: 16px; }
+    .control-group { margin-bottom: 10px; }
+    .control-group label { display: block; margin-bottom: 3px; font-size: 12px; }
+    input[type="range"] { width: 100%; }
+    .value-display { float: right; color: #4CAF50; }
+    button { width: 100%; padding: 6px; margin: 3px 0; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    button:hover { background: #45a049; }
+    button.active { background: #2196F3; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="controls">
+    <h2>Compute Particles</h2>
+    <div class="control-group">
+      <button id="btn-attract" class="active">Attract</button>
+      <button id="btn-repel">Repel</button>
+      <button id="btn-orbit">Orbit</button>
+      <button id="btn-turbulence">Turbulence</button>
+    </div>
+    <div class="control-group">
+      <label>Particles: <span class="value-display" id="count-val">50000</span></label>
+      <input type="range" id="count" min="10000" max="200000" step="10000" value="50000">
+    </div>
+    <div class="control-group">
+      <label>Force: <span class="value-display" id="force-val">1.0</span></label>
+      <input type="range" id="force" min="0.1" max="5" step="0.1" value="1">
+    </div>
+    <div class="control-group">
+      <label>Speed: <span class="value-display" id="speed-val">1.0</span></label>
+      <input type="range" id="speed" min="0.1" max="3" step="0.1" value="1">
+    </div>
+    <div class="control-group">
+      <button id="reset">Reset</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const gl = canvas.getContext('webgl2');
+    if (!gl) throw new Error('WebGL 2 not supported');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const updateVS = `#version 300 es
+      in vec2 a_position;
+      in vec2 a_velocity;
+      out vec2 v_position;
+      out vec2 v_velocity;
+
+      uniform float u_time;
+      uniform float u_dt;
+      uniform vec2 u_mouse;
+      uniform float u_force;
+      uniform int u_mode;
+
+      vec2 hash22(vec2 p) {
+        p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+        return fract(sin(p) * 43758.5453);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(dot(hash22(i + vec2(0.0, 0.0)) - 0.5, f - vec2(0.0, 0.0)),
+                       dot(hash22(i + vec2(1.0, 0.0)) - 0.5, f - vec2(1.0, 0.0)), u.x),
+                   mix(dot(hash22(i + vec2(0.0, 1.0)) - 0.5, f - vec2(0.0, 1.0)),
+                       dot(hash22(i + vec2(1.0, 1.0)) - 0.5, f - vec2(1.0, 1.0)), u.x), u.y);
+      }
+
+      void main() {
+        vec2 position = a_position;
+        vec2 velocity = a_velocity;
+        vec2 force = vec2(0.0);
+
+        vec2 toMouse = u_mouse - position;
+        float dist = length(toMouse);
+
+        if (u_mode == 0) {
+          // Attract
+          force = normalize(toMouse) * u_force * 0.01;
+        } else if (u_mode == 1) {
+          // Repel
+          if (dist > 0.01) {
+            force = -normalize(toMouse) * u_force * 0.01 / (dist * dist);
+          }
+        } else if (u_mode == 2) {
+          // Orbit
+          vec2 perpendicular = vec2(-toMouse.y, toMouse.x);
+          force = (normalize(toMouse) * 0.5 + normalize(perpendicular)) * u_force * 0.01;
+        } else if (u_mode == 3) {
+          // Turbulence
+          float n = noise(position * 5.0 + u_time * 0.5);
+          force = vec2(cos(n * 6.28), sin(n * 6.28)) * u_force * 0.02;
+        }
+
+        velocity += force;
+        velocity *= 0.98; // Damping
+        position += velocity * u_dt;
+
+        // Wrap around screen
+        if (position.x < -1.0) position.x = 1.0;
+        if (position.x > 1.0) position.x = -1.0;
+        if (position.y < -1.0) position.y = 1.0;
+        if (position.y > 1.0) position.y = -1.0;
+
+        v_position = position;
+        v_velocity = velocity;
+      }`;
+
+    const updateFS = `#version 300 es
+      precision highp float;
+      out vec4 fragColor;
+      void main() {
+        fragColor = vec4(1.0);
+      }`;
+
+    const renderVS = `#version 300 es
+      in vec2 a_position;
+      in vec2 a_velocity;
+      uniform float u_pointSize;
+      out vec3 v_color;
+
+      void main() {
+        float speed = length(a_velocity);
+        v_color = vec3(
+          0.5 + 0.5 * sin(speed * 10.0),
+          0.3 + 0.3 * cos(speed * 15.0),
+          0.8
+        );
+        gl_Position = vec4(a_position, 0.0, 1.0);
+        gl_PointSize = u_pointSize;
+      }`;
+
+    const renderFS = `#version 300 es
+      precision highp float;
+      in vec3 v_color;
+      out vec4 fragColor;
+
+      void main() {
+        vec2 coord = gl_PointCoord - 0.5;
+        float dist = length(coord);
+        if (dist > 0.5) discard;
+        float alpha = 1.0 - smoothstep(0.0, 0.5, dist);
+        fragColor = vec4(v_color * alpha, alpha * 0.8);
+      }`;
+
+    function createShader(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error(gl.getShaderInfoLog(shader));
+        return null;
+      }
+      return shader;
+    }
+
+    function createProgram(vs, fs, varyings) {
+      const program = gl.createProgram();
+      gl.attachShader(program, createShader(gl.VERTEX_SHADER, vs));
+      gl.attachShader(program, createShader(gl.FRAGMENT_SHADER, fs));
+      if (varyings) {
+        gl.transformFeedbackVaryings(program, varyings, gl.SEPARATE_ATTRIBS);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error(gl.getProgramInfoLog(program));
+        return null;
+      }
+      return program;
+    }
+
+    const updateProgram = createProgram(updateVS, updateFS, ['v_position', 'v_velocity']);
+    const renderProgram = createProgram(renderVS, renderFS);
+
+    let PARTICLE_COUNT = 50000;
+    let particles = { current: null, next: null };
+
+    function initParticles() {
+      const positions = new Float32Array(PARTICLE_COUNT * 2);
+      const velocities = new Float32Array(PARTICLE_COUNT * 2);
+
+      for (let i = 0; i < PARTICLE_COUNT * 2; i += 2) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = Math.random() * 0.5;
+        positions[i] = Math.cos(angle) * radius;
+        positions[i + 1] = Math.sin(angle) * radius;
+        velocities[i] = 0;
+        velocities[i + 1] = 0;
+      }
+
+      if (particles.current) {
+        gl.deleteBuffer(particles.current.position);
+        gl.deleteBuffer(particles.current.velocity);
+        gl.deleteBuffer(particles.next.position);
+        gl.deleteBuffer(particles.next.velocity);
+        gl.deleteVertexArray(particles.current.vao);
+        gl.deleteVertexArray(particles.next.vao);
+      }
+
+      function createParticleBuffer(positions, velocities) {
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+
+        const positionBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_COPY);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        const velocityBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, velocityBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, velocities, gl.DYNAMIC_COPY);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+
+        return { vao, position: positionBuffer, velocity: velocityBuffer };
+      }
+
+      particles.current = createParticleBuffer(positions, velocities);
+      particles.next = createParticleBuffer(positions, velocities);
+    }
+
+    initParticles();
+
+    let params = {
+      mode: 0, // 0: attract, 1: repel, 2: orbit, 3: turbulence
+      force: 1.0,
+      speed: 1.0
+    };
+
+    let mouse = { x: 0, y: 0 };
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    });
+
+    const buttons = {
+      attract: document.getElementById('btn-attract'),
+      repel: document.getElementById('btn-repel'),
+      orbit: document.getElementById('btn-orbit'),
+      turbulence: document.getElementById('btn-turbulence')
+    };
+
+    const modes = { attract: 0, repel: 1, orbit: 2, turbulence: 3 };
+
+    Object.entries(buttons).forEach(([name, button]) => {
+      button.addEventListener('click', () => {
+        Object.values(buttons).forEach(btn => btn.classList.remove('active'));
+        button.classList.add('active');
+        params.mode = modes[name];
+      });
+    });
+
+    document.getElementById('count').addEventListener('input', e => {
+      PARTICLE_COUNT = parseInt(e.target.value);
+      document.getElementById('count-val').textContent = PARTICLE_COUNT;
+      initParticles();
+    });
+
+    document.getElementById('force').addEventListener('input', e => {
+      params.force = parseFloat(e.target.value);
+      document.getElementById('force-val').textContent = e.target.value;
+    });
+
+    document.getElementById('speed').addEventListener('input', e => {
+      params.speed = parseFloat(e.target.value);
+      document.getElementById('speed-val').textContent = e.target.value;
+    });
+
+    document.getElementById('reset').addEventListener('click', initParticles);
+
+    let lastTime = 0;
+    function render(time) {
+      time *= 0.001;
+      const dt = Math.min((time - lastTime) * params.speed, 0.016);
+      lastTime = time;
+
+      gl.enable(gl.RASTERIZER_DISCARD);
+      gl.useProgram(updateProgram);
+      gl.bindVertexArray(particles.current.vao);
+
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, particles.next.position);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, particles.next.velocity);
+
+      gl.uniform1f(gl.getUniformLocation(updateProgram, 'u_time'), time);
+      gl.uniform1f(gl.getUniformLocation(updateProgram, 'u_dt'), dt);
+      gl.uniform2f(gl.getUniformLocation(updateProgram, 'u_mouse'), mouse.x, mouse.y);
+      gl.uniform1f(gl.getUniformLocation(updateProgram, 'u_force'), params.force);
+      gl.uniform1i(gl.getUniformLocation(updateProgram, 'u_mode'), params.mode);
+
+      gl.beginTransformFeedback(gl.POINTS);
+      gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT);
+      gl.endTransformFeedback();
+
+      gl.disable(gl.RASTERIZER_DISCARD);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
+
+      [particles.current, particles.next] = [particles.next, particles.current];
+
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+      gl.useProgram(renderProgram);
+      gl.bindVertexArray(particles.current.vao);
+      gl.uniform1f(gl.getUniformLocation(renderProgram, 'u_pointSize'), 2.0);
+      gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT);
+
+      gl.disable(gl.BLEND);
+
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
