@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phaser 3 Starter</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background-color: #222;
+    }
+  </style>
+</head>
+<body>
+  <script>
+    // Phaser 3 Game Configuration
+    const config = {
+      type: Phaser.AUTO,
+      width: 800,
+      height: 600,
+      physics: {
+        default: 'arcade',
+        arcade: {
+          gravity: { y: 300 },
+          debug: false
+        }
+      },
+      scene: {
+        preload: preload,
+        create: create,
+        update: update
+      }
+    };
+
+    const game = new Phaser.Game(config);
+
+    let player;
+    let platforms;
+    let cursors;
+    let stars;
+    let score = 0;
+    let scoreText;
+
+    function preload() {
+      // Load assets (using placeholder colors for now)
+      // In real game, use: this.load.image('sky', 'assets/sky.png');
+    }
+
+    function create() {
+      // Sky background
+      this.add.rectangle(400, 300, 800, 600, 0x87CEEB);
+
+      // Platforms group
+      platforms = this.physics.add.staticGroup();
+
+      // Ground
+      platforms.create(400, 568, null).setDisplaySize(800, 64).refreshBody();
+      this.add.rectangle(400, 568, 800, 64, 0x00aa00);
+
+      // Ledges
+      platforms.create(600, 400, null).setDisplaySize(200, 32).refreshBody();
+      this.add.rectangle(600, 400, 200, 32, 0x00aa00);
+
+      platforms.create(50, 250, null).setDisplaySize(200, 32).refreshBody();
+      this.add.rectangle(50, 250, 200, 32, 0x00aa00);
+
+      platforms.create(750, 220, null).setDisplaySize(200, 32).refreshBody();
+      this.add.rectangle(750, 220, 200, 32, 0x00aa00);
+
+      // Player
+      player = this.physics.add.sprite(100, 450, null);
+      player.setDisplaySize(32, 48);
+      this.add.rectangle(player.x, player.y, 32, 48, 0x0000ff);
+
+      player.setBounce(0.2);
+      player.setCollideWorldBounds(true);
+
+      // Player collides with platforms
+      this.physics.add.collider(player, platforms);
+
+      // Create stars
+      stars = this.physics.add.group({
+        key: null,
+        repeat: 11,
+        setXY: { x: 12, y: 0, stepX: 70 }
+      });
+
+      stars.children.iterate((child) => {
+        child.setBounceY(Phaser.Math.FloatBetween(0.4, 0.8));
+        child.setDisplaySize(24, 24);
+        // Visual representation
+        const graphics = this.add.graphics();
+        graphics.fillStyle(0xffff00, 1);
+        graphics.fillCircle(child.x, child.y, 12);
+      });
+
+      this.physics.add.collider(stars, platforms);
+      this.physics.add.overlap(player, stars, collectStar, null, this);
+
+      // Score text
+      scoreText = this.add.text(16, 16, 'Score: 0', {
+        fontSize: '32px',
+        fill: '#000'
+      });
+
+      // Input
+      cursors = this.input.keyboard.createCursorKeys();
+    }
+
+    function update() {
+      if (cursors.left.isDown) {
+        player.setVelocityX(-160);
+      } else if (cursors.right.isDown) {
+        player.setVelocityX(160);
+      } else {
+        player.setVelocityX(0);
+      }
+
+      if (cursors.up.isDown && player.body.touching.down) {
+        player.setVelocityY(-330);
+      }
+    }
+
+    function collectStar(player, star) {
+      star.disableBody(true, true);
+
+      score += 10;
+      scoreText.setText('Score: ' + score);
+
+      if (stars.countActive(true) === 0) {
+        stars.children.iterate((child) => {
+          child.enableBody(true, child.x, 0, true, true);
+        });
+      }
+    }
+  </script>
+</body>
+</html>
