@@ -22,6 +22,7 @@
     "phase6:platformer": "echo 'See phase-06-game-development/projects/platformer-game for setup instructions'",
     "phase6:multiplayer": "echo 'See phase-06-game-development/projects/multiplayer-game for setup instructions'",
     "phase7:fullstack": "echo 'See phase-07-modern-web-architecture/projects/fullstack-app for setup instructions'",
+    "phase8:capstone": "echo 'See phase-08-professional-practices/projects/capstone for setup instructions'",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{js,json,md}\""
   },
