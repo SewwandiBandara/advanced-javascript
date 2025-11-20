@@ -19,9 +19,11 @@ export class TransformComponent extends Component {
 
   getMatrix() {
     if (this.matrixNeedsUpdate) {
+      const quaternion = new THREE.Quaternion();
+      quaternion.setFromEuler(new THREE.Euler(...this.rotation));
       this.matrix.compose(
         new THREE.Vector3(...this.position),
-        new THREE.Euler(...this.rotation).toQuaternion(),
+        quaternion,
         new THREE.Vector3(...this.scale)
       );
       this.matrixNeedsUpdate = false;

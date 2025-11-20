@@ -19,21 +19,11 @@ export default defineConfig({
       output: {
         manualChunks: {
           'three': ['three'],
-          'game-engine': [
-            './src/engine/Renderer.js',
-            './src/engine/Scene.js',
-            './src/engine/Camera.js'
-          ],
           'ecs': [
             './src/ecs/Entity.js',
             './src/ecs/Component.js',
             './src/ecs/System.js',
             './src/ecs/World.js'
-          ],
-          'physics': [
-            './src/physics/PhysicsWorld.js',
-            './src/physics/Collision.js',
-            './src/physics/RigidBody.js'
           ]
         }
       }
@@ -51,7 +41,7 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'robots.txt', 'icons/*.png'],
+      includeAssets: ['favicon.ico', 'robots.txt', 'icons/*.svg'],
       manifest: {
         name: 'Nebula Quest',
         short_name: 'Nebula Quest',
@@ -62,19 +52,19 @@ export default defineConfig({
         orientation: 'landscape',
         icons: [
           {
-            src: 'icons/icon-192.png',
+            src: 'icons/icon-192.svg',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/svg+xml'
           },
           {
-            src: 'icons/icon-512.png',
+            src: 'icons/icon-512.svg',
             sizes: '512x512',
-            type: 'image/png'
+            type: 'image/svg+xml'
           },
           {
-            src: 'icons/icon-512.png',
+            src: 'icons/icon-512.svg',
             sizes: '512x512',
-            type: 'image/png',
+            type: 'image/svg+xml',
             purpose: 'any maskable'
           }
         ]
