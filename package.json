@@ -21,6 +21,7 @@
     "phase5:raw-webgl": "open phase-05-webgl-shaders/examples/01-raw-webgl/index.html",
     "phase6:platformer": "echo 'See phase-06-game-development/projects/platformer-game for setup instructions'",
     "phase6:multiplayer": "echo 'See phase-06-game-development/projects/multiplayer-game for setup instructions'",
+    "phase7:fullstack": "echo 'See phase-07-modern-web-architecture/projects/fullstack-app for setup instructions'",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{js,json,md}\""
   },
