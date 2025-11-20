@@ -1,0 +1,525 @@
+/* Nebula Quest - Main Styles */
+/* Demonstrates Phase 3: CSS Animations & Modern Layouts */
+
+:root {
+  /* Color Palette */
+  --color-primary: #64c8ff;
+  --color-secondary: #9b59ff;
+  --color-accent: #ff6b9d;
+  --color-success: #4ade80;
+  --color-danger: #ef4444;
+  --color-warning: #fbbf24;
+
+  /* Background Colors */
+  --color-bg-dark: #0a0e27;
+  --color-bg-medium: #1a1f3a;
+  --color-bg-light: #2a2f4a;
+
+  /* Text Colors */
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #b4b8cf;
+  --color-text-muted: #6b7280;
+
+  /* Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+  --shadow-glow: 0 0 20px rgb(100 200 255 / 0.5);
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-base: 300ms ease;
+  --transition-slow: 500ms ease;
+
+  /* Z-Index Layers */
+  --z-background: -1;
+  --z-base: 0;
+  --z-overlay: 1000;
+  --z-modal: 2000;
+  --z-notification: 3000;
+  --z-tooltip: 4000;
+}
+
+/* HUD Container */
+#hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: var(--z-overlay);
+  font-family: 'Courier New', monospace;
+}
+
+#hud > * {
+  pointer-events: auto;
+}
+
+/* Top Bar */
+.hud-top {
+  position: absolute;
+  top: var(--spacing-lg);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: var(--spacing-md);
+}
+
+.hud-stat {
+  background: rgba(10, 14, 39, 0.8);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(100, 200, 255, 0.3);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-sm) var(--spacing-md);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  animation: slideDown 0.5s ease backwards;
+}
+
+.hud-stat:nth-child(1) { animation-delay: 0.1s; }
+.hud-stat:nth-child(2) { animation-delay: 0.2s; }
+.hud-stat:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+.stat-label {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.stat-value {
+  color: var(--color-primary);
+  font-size: 18px;
+  font-weight: bold;
+}
+
+/* Health Bar */
+.health-container {
+  position: absolute;
+  bottom: var(--spacing-xl);
+  left: var(--spacing-xl);
+  width: 300px;
+}
+
+.health-bar-wrapper {
+  background: rgba(10, 14, 39, 0.8);
+  backdrop-filter: blur(10px);
+  border: 2px solid rgba(100, 200, 255, 0.3);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-md);
+  animation: slideUp 0.5s ease 0.4s backwards;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+.health-label {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  margin-bottom: var(--spacing-sm);
+  text-transform: uppercase;
+}
+
+.health-bar-bg {
+  height: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  position: relative;
+}
+
+.health-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-success), var(--color-primary));
+  border-radius: var(--radius-full);
+  transition: width var(--transition-base);
+  position: relative;
+  overflow: hidden;
+}
+
+.health-bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.3) 50%,
+    transparent 100%);
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.health-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  font-weight: bold;
+  font-size: 12px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Shield Bar */
+.shield-bar-bg {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin-top: var(--spacing-xs);
+}
+
+.shield-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
+  border-radius: var(--radius-full);
+  transition: width var(--transition-base);
+}
+
+/* Crosshair */
+.crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+}
+
+.crosshair::before,
+.crosshair::after {
+  content: '';
+  position: absolute;
+  background: rgba(100, 200, 255, 0.8);
+  box-shadow: var(--shadow-glow);
+}
+
+.crosshair::before {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transform: translateY(-50%);
+}
+
+.crosshair::after {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+}
+
+.crosshair-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--color-primary);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 0.5; transform: translate(-50%, -50%) scale(1.2); }
+}
+
+/* Weapon Info */
+.weapon-info {
+  position: absolute;
+  bottom: var(--spacing-xl);
+  right: var(--spacing-xl);
+  background: rgba(10, 14, 39, 0.8);
+  backdrop-filter: blur(10px);
+  border: 2px solid rgba(100, 200, 255, 0.3);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-md);
+  min-width: 150px;
+  animation: slideUp 0.5s ease 0.5s backwards;
+}
+
+.weapon-name {
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: var(--spacing-xs);
+}
+
+.ammo-display {
+  color: var(--color-text-primary);
+  font-size: 24px;
+  font-weight: bold;
+}
+
+.ammo-display .current {
+  color: var(--color-primary);
+}
+
+.ammo-display .total {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+/* Minimap */
+.minimap {
+  position: absolute;
+  top: var(--spacing-xl);
+  right: var(--spacing-xl);
+  width: 200px;
+  height: 200px;
+  background: rgba(10, 14, 39, 0.8);
+  backdrop-filter: blur(10px);
+  border: 2px solid rgba(100, 200, 255, 0.3);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  animation: fadeIn 0.5s ease 0.6s backwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+}
+
+.minimap-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* Notifications */
+.notification-container {
+  position: absolute;
+  top: var(--spacing-2xl);
+  right: var(--spacing-xl);
+  max-width: 300px;
+  z-index: var(--z-notification);
+}
+
+.notification {
+  background: rgba(10, 14, 39, 0.95);
+  backdrop-filter: blur(10px);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-sm);
+  animation: slideInRight 0.3s ease;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+.notification.success { border-left-color: var(--color-success); }
+.notification.danger { border-left-color: var(--color-danger); }
+.notification.warning { border-left-color: var(--color-warning); }
+
+/* Menu Overlay */
+.menu-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 14, 39, 0.95);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: var(--z-modal);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-base);
+}
+
+.menu-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.menu-title {
+  font-size: 64px;
+  font-weight: bold;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: var(--spacing-xl);
+  animation: glowText 3s ease-in-out infinite;
+}
+
+@keyframes glowText {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(100, 200, 255, 0.5)); }
+  50% { filter: drop-shadow(0 0 20px rgba(155, 89, 255, 0.8)); }
+}
+
+.menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.menu-button {
+  background: linear-gradient(135deg, rgba(100, 200, 255, 0.2), rgba(155, 89, 255, 0.2));
+  border: 2px solid var(--color-primary);
+  color: var(--color-text-primary);
+  padding: var(--spacing-md) var(--spacing-2xl);
+  border-radius: var(--radius-lg);
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  position: relative;
+  overflow: hidden;
+}
+
+.menu-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent);
+  transition: left var(--transition-base);
+}
+
+.menu-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(100, 200, 255, 0.3);
+  border-color: var(--color-secondary);
+}
+
+.menu-button:hover::before {
+  left: 100%;
+}
+
+.menu-button:active {
+  transform: translateY(0);
+}
+
+/* Performance Stats (Debug) */
+.debug-stats {
+  position: absolute;
+  top: var(--spacing-md);
+  left: var(--spacing-md);
+  background: rgba(0, 0, 0, 0.8);
+  color: #00ff00;
+  font-family: monospace;
+  font-size: 12px;
+  padding: var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .hud-top {
+    flex-direction: column;
+    align-items: flex-start;
+    left: var(--spacing-md);
+    top: var(--spacing-md);
+    transform: none;
+  }
+
+  .health-container {
+    width: calc(100% - var(--spacing-xl) * 2);
+  }
+
+  .minimap {
+    width: 120px;
+    height: 120px;
+    top: auto;
+    bottom: var(--spacing-xl);
+    right: var(--spacing-md);
+  }
+
+  .menu-title {
+    font-size: 40px;
+  }
+
+  .menu-button {
+    padding: var(--spacing-sm) var(--spacing-xl);
+    font-size: 16px;
+  }
+}
+
+/* Landscape orientation (mobile) */
+@media (max-width: 768px) and (orientation: landscape) {
+  .hud-top {
+    flex-direction: row;
+    gap: var(--spacing-sm);
+  }
+
+  .hud-stat {
+    padding: var(--spacing-xs) var(--spacing-sm);
+  }
+
+  .stat-value {
+    font-size: 14px;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .hud-stat,
+  .health-bar-wrapper,
+  .weapon-info,
+  .minimap {
+    border-width: 3px;
+  }
+}
